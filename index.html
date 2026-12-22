@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de llamadas</title>
+<meta name="description" content="Practica llamadas de venta hablando con un prospecto simulado.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ff6a13">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://api.anthropic.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17100b);--ink:light-dark(#1a120c,#f7ece4);--soft:light-dark(#6a5a4e,#b8a598);--line:light-dark(#e4d9d0,#3b2d24);--fill:light-dark(#f6efe9,#241a13);--or:#ff6a13;--dk:#1a120c;--bad:light-dark(#b3170c,#ff8f80);--ok:light-dark(#0b6b57,#6fd6bd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0}ul{padding:0;list-style:none}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.02;font-weight:850;font-stretch:112%;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:22px;line-height:1.15;font-weight:800;font-stretch:108%}
+h3{font-size:16px;font-weight:750}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:12px;padding:8px 16px;background:var(--fill);font-weight:650}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+button.main{background:var(--or);color:var(--dk)}
+select,textarea,input{width:100%;min-height:44px;font-size:16px;padding:9px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+textarea{min-height:104px;resize:vertical;display:block}
+.soft{color:var(--soft)}.small{font-size:14px}
+
+/* Inicio */
+#home{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);min-height:100%}
+.call{background:var(--or);color:var(--dk);padding:clamp(22px,4vw,52px) max(4vw,18px);display:flex;flex-direction:column;gap:24px}
+.call button:focus-visible{outline-color:var(--dk)}
+.pro{border-top:3px solid var(--dk);padding-top:16px;display:grid;gap:8px}
+.pro strong{font-size:26px;line-height:1.1;font-weight:800;font-stretch:108%}
+.pro blockquote{margin:4px 0 0;font-size:17px;line-height:1.4}
+.pro .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.pro button{background:transparent;border:2px solid var(--dk)}
+.go{display:flex;align-items:center;gap:20px;margin-top:auto}
+#start{flex:none;width:128px;height:128px;border-radius:50%;background:var(--dk);color:var(--or);display:grid;place-items:center;padding:0;transition:transform .15s}
+#start:hover{transform:scale(1.04)}#start:disabled{opacity:.5}
+#start svg{width:62px;height:62px}
+.go b{display:block;font-size:22px;line-height:1.15;font-weight:800}
+.side{padding:clamp(22px,4vw,52px) max(4vw,18px);display:grid;gap:30px;align-content:start}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.modes button{text-align:left;padding:13px 14px;border:2px solid transparent;display:grid;gap:3px;align-content:start;line-height:1.3}
+.modes button span{font-weight:450;font-size:14px;color:var(--soft)}
+.modes button[aria-pressed=true]{border-color:var(--or)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+label{display:grid;gap:5px;align-content:end;font-size:14px;font-weight:650}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.nums b{display:block;font-size:38px;line-height:1;font-weight:850;font-stretch:112%}
+.hist button{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:none;border-radius:0;border-top:1px solid var(--line);padding:11px 0;font-weight:500;line-height:1.35}
+.hist b{font-size:26px;font-weight:850;line-height:1}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+summary::before{content:"+";width:22px;font-size:22px;line-height:1}
+details[open]>summary::before{content:"–"}
+
+/* Llamada */
+#live{position:fixed;inset:0;background:#1a120c;color:#f7ece4;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:max(18px,env(safe-area-inset-top)) max(5vw,18px) 18px;--bg:#1a120c;--ink:#f7ece4;--soft:#c0ac9e;--line:#4a3a2f;--fill:#33261d;z-index:5}
+.top{display:flex;justify-content:space-between;gap:14px;align-items:start;max-width:820px;width:100%;margin:auto}
+.top h2{font-size:30px}
+#clock{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}
+#log{overflow-y:auto;max-width:820px;width:100%;margin:14px auto;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+#log p{max-width:82%;padding:10px 15px;border-radius:18px;font-size:17px;line-height:1.4;overflow-wrap:anywhere}
+#log .p{background:var(--or);color:var(--dk);align-self:start;border-bottom-left-radius:4px}
+#log .v{background:#33261d;align-self:end;border-bottom-right-radius:4px}
+#log .n{align-self:center;color:var(--soft);font-size:14px;text-align:center;padding:4px}
+#log .ghost{opacity:.65}
+#log :first-child{margin-top:auto}
+.foot{max-width:820px;width:100%;margin:auto;display:grid;gap:14px}
+#state{display:flex;align-items:center;justify-content:center;gap:14px;font-size:20px;font-weight:750;min-height:44px;text-align:center}
+.bars{display:flex;gap:4px;align-items:center;height:30px}
+.bars i{width:5px;height:8px;border-radius:3px;background:var(--or)}
+.listen .bars i,.speak .bars i{animation:b .8s ease-in-out infinite alternate}
+.listen .bars i{background:#fff}
+.bars i:nth-child(2){animation-delay:-.5s}.bars i:nth-child(3){animation-delay:-.2s}.bars i:nth-child(4){animation-delay:-.65s}
+@keyframes b{to{height:28px}}
+.keys{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.keys button{background:#33261d;min-height:54px}
+#hang{width:78px;height:78px;border-radius:50%;background:#fff;color:#c21807;padding:0;display:grid;place-items:center}
+#hang svg{width:40px;height:40px;transform:rotate(135deg)}
+#act{background:var(--or);color:var(--dk)}
+#type{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#cheat{background:#33261d;border-radius:16px;padding:14px 16px;max-height:34vh;overflow-y:auto;font-size:16px}
+#cheat li+li{margin-top:12px}#cheat b{display:block;font-size:14px;color:var(--or)}
+
+/* Informe */
+#rep{max-width:980px;margin:auto;padding:clamp(20px,4vw,48px) max(4vw,18px) 60px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:26px}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;background:var(--or);color:var(--dk);border-radius:22px;padding:24px 28px}
+.verdict>b{font-size:clamp(74px,14vw,132px);line-height:.85;font-weight:880;font-stretch:120%;letter-spacing:-.04em}
+.verdict p{margin-top:8px;font-size:17px}
+#rep section{margin-top:34px}#rep section>h2{margin-bottom:12px}
+.obj{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 26px}
+.obj h3{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px}
+.obj small{display:block;font-size:14px;color:var(--soft);font-weight:650}
+.say{font-weight:650}
+.bien{color:var(--ok)}.mal{color:var(--bad)}
+.list li{padding:10px 0;border-top:1px solid var(--line)}
+.alert{border:2px solid var(--bad);border-radius:16px;padding:16px 18px}
+.tr p{padding:6px 0}.tr b{font-weight:750}
+@media(max-width:820px){#home{grid-template-columns:minmax(0,1fr)}.go{margin-top:4px}#start{width:108px;height:108px}}
+@media(max-width:520px){.obj{grid-template-columns:minmax(0,1fr)}.verdict{grid-template-columns:minmax(0,1fr);gap:16px}#log p{max-width:90%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="home">
+  <div class="call">
+    <h1>Llama, vende, corta y vuelve a llamar</h1>
+    <div class="pro" id="pro"></div>
+    <div class="go">
+      <button id="start" aria-label="Comenzar llamada"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .57 3.6 1 1 0 0 1-.25 1z"/></svg></button>
+      <div><b>Comenzar llamada</b><span id="hint">Habla normal: cuando haces silencio, te contesta.</span></div>
+    </div>
+  </div>
+  <div class="side">
+    <section>
+      <h2>Qué quieres practicar</h2>
+      <div class="modes" id="modes"></div>
+      <div class="opts">
+        <label>Quién te atiende<select id="kind"></select></label>
+        <label>Dificultad<select id="level"><option value="facil">Fácil</option><option value="normal" selected>Normal</option><option value="dificil">Difícil</option></select></label>
+        <label>Voz del prospecto<select id="voice"></select></label>
+        <label>Cuánto espera tu silencio<select id="pause"><option value="900">Poco</option><option value="1400" selected>Normal</option><option value="2300">Mucho</option></select></label>
+      </div>
+    </section>
+    <section>
+      <h2>Tus llamadas</h2>
+      <div class="nums"><div><b id="n1">0</b><span class="small soft">hoy</span></div><div><b id="n2">0</b><span class="small soft">logradas</span></div><div><b id="n3">–</b><span class="small soft">puntaje promedio</span></div></div>
+      <ul class="hist" id="hist"></ul>
+      <p class="soft" id="empty">Todavía no hay llamadas. El informe de cada una queda acá.</p>
+    </section>
+    <details id="con">
+      <summary>Conexión con la IA: <span id="conS" style="margin-left:5px"></span></summary>
+      <p class="small soft">Sin clave funciona la ráfaga de objeciones, sin puntaje. Con tu clave de la API de Claude, los prospectos te contestan de verdad y recibes el informe.</p>
+      <form id="keyF" style="display:grid;gap:12px;margin-top:12px">
+        <label>Clave de la API<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+        <label>Quién hace el informe<select id="inf"><option value="claude-opus-5-6">Claude Opus: el más exigente</option><option value="claude-haiku-5-5">Claude Haiku: el más barato</option></select></label>
+        <div style="display:flex;flex-wrap:wrap;gap:10px"><button class="main">Conectar</button><button type="button" id="keyX">Borrar la clave</button></div>
+        <p class="small" id="keyM" role="status"></p>
+      </form>
+      <p class="small soft">Se crea en <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener" style="color:inherit">platform.claude.com</a> y se paga por uso: el plan Pro de Claude no lo incluye. Queda guardada solo en este navegador: cárgala también en el celular y no lo hagas en un dispositivo prestado.</p>
+    </details>
+    <details>
+      <summary>Objeciones reales que escuchaste</summary>
+      <p class="small soft" style="margin-bottom:8px">Una por línea, con las palabras del dueño. Los prospectos las van a usar.</p>
+      <textarea id="real" aria-label="Objeciones reales, una por línea" placeholder="Ej.: yo ya tengo mucho trabajo hasta marzo"></textarea>
+      <p class="small soft" id="saved" role="status"></p>
+    </details>
+  </div>
+</main>
+
+<div id="live" hidden>
+  <div class="top"><div><h2 id="who"></h2><span class="soft" id="biz"></span></div><span id="clock">00:00</span></div>
+  <div id="log" aria-live="polite"></div>
+  <div class="foot">
+    <ul id="cheat" hidden></ul>
+    <div id="state"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="stxt"></span></div>
+    <button id="act" hidden></button>
+    <form id="type" hidden><input id="msg" autocomplete="off" aria-label="Escribe lo que dirías" placeholder="Escribe lo que dirías"><button class="main">Decir</button></form>
+    <div class="keys"><button id="bCheat" aria-expanded="false">Machete</button><button id="hang" aria-label="Cortar"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .57 3.6 1 1 0 0 1-.25 1z"/></svg></button><button id="bType" aria-expanded="false">Escribir</button></div>
+  </div>
+</div>
+
+<main id="rep" hidden>
+  <div class="bar"><button class="main" id="next">Llamar al siguiente</button><button id="again">Repetir este prospecto</button><button id="back">Volver al inicio</button></div>
+  <div id="body"></div>
+</main>
+
+<script src="anthropic.js"></script>
+<script src="ia.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), pick=a=>a[Math.floor(Math.random()*a.length)], sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const shuffle=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+const h=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k.filter(x=>x!=null));return e};
+const store={get(k,d){try{return localStorage.getItem('sim-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('sim-'+k,v)}catch{}}};
+
+/* ---------- Contenido ---------- */
+const MODES={
+ frio:{n:'Llamada en frío',d:'Conseguir la videollamada de 5 minutos',ok:'Reunión conseguida'},
+ rafaga:{n:'Ráfaga de objeciones',d:'Ocho seguidas, sin respiro',ok:'Ráfaga completa'},
+ prueba:{n:'Prueba del rubro',d:'Preguntar primero, ofrecer después',ok:'Reunión conseguida'},
+ venta:{n:'Reunión de venta',d:'Decir el precio y cerrar',ok:'Venta cerrada'}};
+const KINDS={
+ ocupado:['Está en un trabajo','Estás arriba de una escalera instalando un equipo. Contestás apurado, con ruido alrededor. Querés cortar rápido. Si te ofrecen llamarte en otro momento concreto, aceptás.'],
+ whatsapp:['«Mandámelo por WhatsApp»','Tu reflejo es pedir que te lo manden por WhatsApp. Insistís con eso al menos dos veces antes de aceptar cualquier otra cosa.'],
+ desconfiado:['Desconfiado','Te quisieron estafar hace poco. Preguntás quién es, de dónde sacó tu número, dónde está la trampa si es gratis.'],
+ webmala:['Ya tuvo web y no le sirvió','Pagaste una página hace años, no te trajo ningún trabajo y el que la hizo desapareció. Estás resentido con el tema.'],
+ lleno:['«No doy abasto»','Estás tapado de trabajo por la temporada y decís que no necesitás más clientes. En el fondo, en otoño se te cae el trabajo, pero lo contás solo si te preguntan.'],
+ referidos:['«Me llegan por referidos»','Estás convencido de que con el boca en boca alcanza y que en Google no te busca nadie.'],
+ precio:['«¿Cuánto sale?»','Vas directo al precio. Interrumpís para preguntar cuánto cuesta y sospechás que lo gratis después se paga.'],
+ filtro:['Atiende otra persona','NO sos el dueño: atendés el teléfono del negocio. Filtrás vendedores: preguntás de parte de quién, por qué asunto y decís que el dueño no está. Si te tratan bien y te piden algo concreto, das un horario para encontrar al dueño.'],
+ sobrino:['«Ya tengo a alguien»','Un familiar te maneja el Instagram y te prometió hacerte la página. Hace meses que no avanza, pero lo contás solo si te preguntan.'],
+ amable:['Dice que sí a todo','Sos muy amable y decís que sí a todo, pero esquivás ponerle día y hora: "sí, sí, después vemos", "llamame cualquier día". Solo aceptás si te dan dos opciones concretas.']};
+const OBJ_FRIO=['Mandámelo por WhatsApp y lo veo.','No me interesa, gracias.','¿De dónde sacaste mi número?','Estoy en un trabajo, no puedo hablar.','¿Y cuánto me sale esto?','Ya tuve una página y no me sirvió para nada.','A mí me llegan todos por recomendación.','Estoy tapado de trabajo, no necesito más clientes.','Mi sobrino me está haciendo la página.','¿Gratis? ¿Dónde está la trampa?','Con el Instagram me alcanza.','Llamame después de las fiestas.','¿Con qué empresas trabajaste vos?','En Google no me busca nadie.'];
+const OBJ_VENTA=['Es mucha plata por mes.','Lo tengo que hablar con mi socio.','Dejame pensarlo y te aviso.','¿Y qué garantía me das?','¿Aparte de eso tengo que pagar los anuncios?','Un pibe me hace la página por cincuenta mil pesos.','¿Con cuántos clientes trabajás hoy?','¿Y si a los dos meses no me sirve?','Si me voy, ¿la página me la quedo yo?','Ahora no es buen momento, arranquemos en marzo.','¿Cuántos clientes me asegurás por mes?'];
+const PEOPLE=[['Marcelo','m'],['Darío','m'],['Gustavo','m'],['Néstor','m'],['Claudio','m'],['Fabián','m'],['Rubén','m'],['Leandro','m'],['Silvina','f'],['Mariela','f'],['Patricia','f'],['Romina','f']];
+const BIZ=['Frío Serrano','Clima Docta','Refrigeración Los Boulevares','Aires del Suquía','Termoclima Cofico','Calor y Frío Argüello','Climatizar Punilla','Refrigeración Don Hugo','Confort Norte','Aire Justo'];
+const CITY=['Córdoba capital','Villa Allende','Carlos Paz','Alta Gracia','Río Ceballos','Rosario','Mendoza'];
+const REV=[['Laura','llegaron a horario y dejaron todo limpio'],['Sergio','le solucionaron el aire en el día, en plena ola de calor'],['Cecilia','le explicaron todo y le cobraron lo que habían dicho'],['Martín','le instalaron dos equipos y quedaron impecables'],['Graciela','fueron un sábado porque no tenía calefacción'],['Pablo','otros le querían cambiar el equipo y ellos lo arreglaron']];
+const GUIDE=`LO QUE ENSEÑA EL GUION DEL VENDEDOR (se llama Andrés, es de Córdoba, está arrancando y no tiene casos para mostrar):
+- Llamada en frío: no vende. Busca una videollamada de 5 minutos para mostrar un sitio que se ofrece a armar gratis con los datos de la ficha de Google.
+- Apertura: confirma con quién habla, se presenta, cita una reseña real, dice que no encontró un sitio y se ofrece a armar uno sin costo.
+- "Mandámelo por WhatsApp": "Todavía no lo armé, lo preparo con los datos de tu ficha y no lo publico a tu nombre. La mejor forma de verlo es una videollamada de cinco minutos. ¿Te queda cómodo hoy a la tarde o preferís mañana a la mañana?"
+- Siempre ofrece dos horarios concretos. Nunca "¿cuándo podés?".
+- "Ya tuve un sitio y no funcionó": pregunta cómo consigue clientes hoy, no discute.
+- "Me llegan por referidos": "Perfecto. ¿Y a los que te buscan en Google, a quién le llaman hoy?"
+- "¿Cuánto sale?": "Verlo es gratis. Si te gusta, vemos qué incluye y cuánto cuesta."
+- "No me interesa": agradece y corta, no insiste.
+- Si está en un trabajo: "Dale, ¿te llamo hoy a la tarde o mañana a la mañana?"
+- Prueba del rubro: pide permiso, hace preguntas de a una (cuántos técnicos son, consultas sin contestar la semana pasada, qué hace con presupuestos sin respuesta, cómo le fue en otoño, si paga algo para conseguir trabajos), escucha y ofrece SOLO si apareció un problema concreto. Si no hay problema, agradece y corta: eso también es una buena llamada.
+- Reunión de venta: muestra el sitio y cómo está frente a los tres primeros de Google. Precio + una línea con lo que incluye + silencio, sin justificar. Pregunta útil: "¿Qué te falta para decidir?"
+- Oferta (borrador, garantía y propiedad del dominio todavía sin definir): USD 260 por mes, sin costo de implementación y sin contrato. Incluye sitio y hosting, reseñas, gestión de anuncios de Google, primer WhatsApp automático y seguimiento de presupuestos. La plata de los anuncios va aparte (mínimo USD 7 a 10 por día) y la agencia cobra el 20% de ese gasto. El costo total se dice claro.
+- PROHIBIDO: inventar referidos o clientes, decir que el sitio ya está hecho en la llamada en frío, prometer resultados, cantidad de consultas o posiciones en Google.`;
+const cheat=(m,p)=>{const open=`Hola, ¿qué tal? ¿Hablo con ${p.biz}? Soy Andrés. Te llamo porque vi tus reseñas en Google: por ejemplo, ${p.rev[0]} cuenta que ${p.rev[1]}. Se nota que trabajás muy bien`;
+ const wpp=['«Mandámelo por WhatsApp»','Todavía no lo armé, lo preparo con los datos de tu ficha y no lo publico a tu nombre. La mejor forma de verlo es una videollamada de cinco minutos. ¿Te queda cómodo hoy a la tarde o mañana a la mañana?'];
+ const rest=[['«Ya tuve un sitio»','¿Y hoy cómo conseguís clientes?'],['«Me llegan por referidos»','Perfecto. ¿Y a los que te buscan en Google, a quién le llaman hoy?'],['«¿Cuánto sale?»','Verlo es gratis. Si te gusta, vemos qué incluye y cuánto cuesta.'],['«Estoy en un trabajo»','Dale, ¿te llamo hoy a la tarde o mañana a la mañana?'],['«No me interesa»','Agradece y corta.']];
+ const sale=[['Precio, una línea y silencio','Son 260 dólares por mes: el sitio, las reseñas, los anuncios gestionados y el seguimiento de tus presupuestos. (Silencio.)'],['Costo total','La plata de los anuncios va aparte, desde 7 a 10 dólares por día, y yo cobro el 20% de ese gasto.'],['«Lo tengo que pensar»','¿Qué te falta para decidir?'],['«¿Cuántos clientes me asegurás?»','No te prometo una cantidad. Te cuento qué hacemos y lo medimos juntos.']];
+ if(m==='venta')return sale;if(m==='rafaga')return[wpp,...rest,...sale.slice(2)];
+ if(m==='prueba')return[['Apertura',open+'.'],['Permiso','Estoy hablando con empresas de climatización para entender cómo les llegan los trabajos. ¿Te puedo hacer tres o cuatro preguntas rápidas?'],['Preguntas, de a una','¿Cuántos son trabajando? · La semana pasada, ¿te quedaron consultas sin contestar? · Cuando pasás un presupuesto y no responden, ¿qué hacés? · ¿Cómo te fue en marzo, abril y mayo? · ¿Pagás algo para conseguir trabajos?'],['Solo si contó un problema','Por lo que me contás, se te escapan consultas cuando estás trabajando. Me ofrezco a armarte un sitio con los datos de tu ficha, sin costo. ¿Una videollamada de cinco minutos hoy a la tarde o mañana a la mañana?'],wpp];
+ return[['Apertura',open+', pero no encontré un sitio web tuyo. Me ofrezco a armarte uno con los datos de tu ficha, sin costo, para que lo veas. ¿Te interesaría verlo?'],wpp,...rest]};
+
+/* ---------- Estado ---------- */
+let sample=null,tts=null,dict=null,db=null,mode=MODES[store.get('mode')]?store.get('mode'):'frio',P=null,C=null,calls=[],real=[],voices=[],actx=null,phase='off',heard='',lastVoice=0,timer=0,rec=null,recId=0,showing=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition, mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+let ears=SR?'sr':'none';
+const MALE=/tom[aá]s|jorge|[aá]lvaro|diego|pablo|ra[uú]l|gonzalo|alonso|male\b/i,FEM=/elena|helena|sabina|laura|dalia|elvira|paulina|m[oó]nica|female|salom/i;
+
+/* ---------- Prospecto ---------- */
+const curVoice=()=>voices.find(v=>v.voiceURI===$('voice').value);
+function newProspect(){
+ const v=curVoice(),g=v?(MALE.test(v.name)?'m':FEM.test(v.name)?'f':0):0;
+ const [name,sex]=pick(PEOPLE.filter(x=>!g||x[1]===g)),k=$('kind').value,kind=k==='sorpresa'?pick(Object.keys(KINDS)):k;
+ P={name,sex,kind,secret:k==='sorpresa',biz:pick(BIZ),city:pick(CITY),n:14+Math.floor(Math.random()*170),rate:(4.3+Math.random()*.7).toFixed(1).replace('.',','),rev:pick(REV),tec:pick([1,2,2,3,3,4,6]),miss:pick(['unas cinco o seis consultas por semana','un par por día en temporada','casi ninguna, tu señora contesta todo','no llevás la cuenta, pero sabés que varias']),fall:pick(['flojo, casi sin trabajo','bien, con calefacción se mantuvo','más o menos, bajó a la mitad'])};
+ drawProspect()}
+function drawProspect(){
+ const b=h('button',null,'Otro');b.onclick=newProspect;const r=mode==='rafaga';
+ $('pro').replaceChildren(h('div','row',h('strong',null,P.biz),b),h('span',null,r?`${P.name}, ${P.city}`:`${P.city} · ${P.n} reseñas · ${P.rate} · sin sitio web`),
+  h('blockquote',null,r?'Te tira ocho objeciones, una atrás de otra. Contesta cada una en una o dos frases.':`${P.rev[0]} cuenta en su reseña que ${P.rev[1]}.`),h('span','small','Negocio inventado para practicar.'))}
+
+/* ---------- Instrucciones para Claude ---------- */
+function rules(){
+ const p=P,m=C.mode,lv=C.level,owner=!(p.kind==='filtro'&&(m==='frio'||m==='prueba'));
+ const hard={facil:'Sos bastante accesible. Ponés una sola objeción y, si la respuesta es razonable, aceptás.',normal:'Ponés dos o tres objeciones distintas, de a una. Cedés solo si la respuesta te convence.',dificil:'Sos duro e impaciente. Ponés cuatro o más objeciones, interrumpís, contestás cortante y repreguntás. Cedés solo ante respuestas muy buenas. Si da vueltas o habla de más, cortás.'}[lv];
+ const mine=real.length?`\nObjeciones reales que dijeron otros dueños; usá alguna con estas palabras si encaja:\n- ${real.slice(0,20).join('\n- ')}`:'';
+ const base=`Esto es un juego de rol para que un vendedor practique llamadas. Vos hacés de la persona que está del otro lado del teléfono y nunca salís del personaje.
+
+CÓMO HABLÁS
+- Escribí SOLO las palabras que esa persona dice en voz alta. Sin acotaciones, comillas, nombres, asteriscos ni emojis.
+- Una o dos oraciones cortas, como máximo 30 palabras. Es una charla por teléfono.
+- Español de Argentina, voseo, natural, de laburante. Números en palabras.
+- Lo que leés del vendedor sale de un reconocimiento de voz: puede tener palabras mal escritas. Interpretá la intención. Si no se entiende nada, decí que no lo escuchaste bien.
+- No ayudes al vendedor, no le expliques cómo vender y no adivines lo que ofrece antes de que lo diga.
+- No repitas una objeción que ya te respondió bien.
+`;
+ if(m==='rafaga')return base+`
+QUIÉN SOS: ${p.name}, de ${p.biz}, empresa de climatización.
+QUÉ HACÉS: entrenamiento de objeciones. Ya dijiste la primera. Cada vez que el vendedor contesta, reaccionás en menos de ocho palabras según qué tan buena fue la respuesta (convencido, dudoso o molesto) y enseguida tirás la siguiente objeción de esta lista, en orden y con tus palabras:
+${C.objs.slice(1).map((o,i)=>`${i+2}. ${o}`).join('\n')}
+Después de que conteste la número ${C.objs.length}, cerrás con una frase corta y agregás al final [LOGRADO] [CORTA].`;
+ const about=owner?`QUIÉN SOS: ${p.name}, dueñ${p.sex==='f'?'a':'o'} de ${p.biz}, empresa de instalación y service de aire acondicionado y calefacción en ${p.city}. No conocés al vendedor.`:`QUIÉN SOS: ${p.name}, atendés el teléfono de ${p.biz}, empresa de climatización en ${p.city}. No conocés al vendedor. El dueño se llama Hugo.`;
+ const facts=`DATOS TUYOS (los contás solo si te preguntan): ${p.tec===1?'trabajás solo':`son ${p.tec} trabajando`}. Consultas que quedan sin contestar: ${p.miss}. Otoño pasado: ${p.fall}. Presupuestos sin respuesta: no les hacés seguimiento. No pagás publicidad. Tenés ${p.n} reseñas en Google y no tenés sitio web.`;
+ const lie='Si el vendedor dice que lo recomendó alguien, promete cantidad de clientes, asegura salir primero en Google o dice que tiene muchos clientes, desconfiás y le pedís precisiones.';
+ if(m==='venta')return base+`
+${about}
+SITUACIÓN: es la videollamada de venta. El vendedor ya te mostró el sitio que armó con tus datos y te gustó. Ahora te cuenta el servicio y el precio.
+${facts}
+CÓMO SOS: ${hard} ${lie}
+Objeciones posibles, de a una y según la charla: ${shuffle(OBJ_VENTA).slice(0,6).join(' ')}${mine}
+Si te dice el precio y se calla, reaccionás con sinceridad. Si te convence, aceptás de forma clara.
+MARCAS: cuando aceptás contratar o fijás un próximo paso con fecha, agregá al final [LOGRADO]. Cuando la charla terminó y ya se despidieron, o te hartaste, agregá al final [CORTA].`;
+ return base+`
+${about}
+SITUACIÓN: ${m==='prueba'?'suena el teléfono y es alguien que no conocés. Quizás te haga preguntas sobre tu trabajo: contestás con lo justo, y te abrís más si pregunta bien y escucha.':'suena el teléfono y es alguien que no conocés.'}
+${facts}
+TU ACTITUD: ${KINDS[p.kind][1]}
+CÓMO SOS: ${hard} ${lie}${mine}
+MARCAS: solo cuando quedó fijado un día y un momento concreto (por ejemplo "mañana a la mañana") para una videollamada o para hablar de nuevo, agregá al final [LOGRADO]. Cuando la charla terminó y ya se despidieron, o te cansaste y cortás, decí una despedida corta y agregá al final [CORTA].`}
+function hello(){const p=P;
+ if(C.mode==='rafaga')return C.objs[0];if(C.mode==='venta')return pick(['Bueno, la página me gustó. ¿Y cómo sigue esto?','Está linda, eh. Ahora contame, ¿cómo es el tema?']);
+ if(p.kind==='ocupado')return pick(['Hola, sí, rápido que estoy trabajando.','¿Hola? Decime, estoy arriba de una escalera.']);if(p.kind==='filtro')return`${p.biz}, buen día.`;
+ return pick(['¿Hola?','Sí, hola, ¿quién habla?',`Hola, ${p.biz}.`,'Hola, sí, decime.'])}
+
+/* ---------- Sonidos ---------- */
+function beep(at,len,f=425,g=.09){if(!actx)return;const o=actx.createOscillator(),v=actx.createGain();o.frequency.value=f;v.gain.value=g;o.connect(v).connect(actx.destination);o.start(actx.currentTime+at);o.stop(actx.currentTime+at+len)}
+
+/* ---------- Voz del prospecto ---------- */
+let utter=null,spk=0;
+async function say(text){
+ const my=++spk,ch=$('voice').value;
+ if(ch==='mudo')return sleep(Math.min(4000,text.length*35));
+ if(ch==='claude'&&tts){try{await tts.speak(text,{language:'es',rate:1.08});return}catch(e){if(my!==spk||e?.code==='stopped')return;note(e?.code==='rate_limited'?'La voz de Claude llegó a su límite por ahora. Elige otra voz en el inicio.':'No pude reproducir la voz. Léelo en pantalla.');return sleep(1500)}}
+ if(!('speechSynthesis'in window))return sleep(1500);
+ await new Promise(ok=>{const u=utter=new SpeechSynthesisUtterance(text),v=curVoice();u.lang=v?.lang||'es-AR';if(v)u.voice=v;u.rate=1.08;let t=setTimeout(ok,4000+text.length*110);u.onend=u.onerror=()=>{clearTimeout(t);ok()};speechSynthesis.cancel();speechSynthesis.speak(u);hushNow=()=>{clearTimeout(t);ok()}})}
+let hushNow=null;
+function hush(){spk++;try{speechSynthesis.cancel()}catch{}tts?.stop?.().catch(()=>{});hushNow?.()}
+function loadVoices(){
+ const old=store.get('voice','');voices=('speechSynthesis'in window?speechSynthesis.getVoices():[]).filter(v=>/^es/i.test(v.lang)).sort((a,b)=>rank(b)-rank(a));
+ const o=(v,t)=>{const e=h('option',null,t);e.value=v;return e},list=voices.map(v=>o(v.voiceURI,`${v.name.replace(/^Microsoft |Online \(Natural\)|Desktop/g,'').split(' - ')[0].trim()} (${v.lang.replace('_','-')})`));
+ $('voice').replaceChildren(...list,...(tts?[o('claude','Voz de Claude')]:[]),...(!voices.length&&'speechSynthesis'in window?[o('auto','Voz del dispositivo')]:[]),o('mudo','Sin voz, solo texto'));
+ const ar=voices.find(v=>/es[-_]AR/i.test(v.lang)),has=[...$('voice').options].some(x=>x.value===old);
+ $('voice').value=has?old:ar?ar.voiceURI:tts?'claude':voices[0]?.voiceURI||('speechSynthesis'in window?'auto':'mudo')}
+const rank=v=>(/es[-_]AR/i.test(v.lang)?9:/es[-_](UY|419|US|MX|CL)/i.test(v.lang)?4:1)+(/natural|online|google/i.test(v.name)?2:0);
+
+/* ---------- Oído ---------- */
+function setPhase(p,t){phase=p;$('state').className=p==='listen'?'listen':p==='speak'?'speak':'';$('stxt').textContent=t;
+ const a=$('act');a.hidden=!(p==='speak'||p==='listen'&&ears!=='none'||p==='tap');a.textContent=p==='speak'?'Interrumpir':p==='tap'?'Toca para hablar':'Ya terminé de hablar'}
+function ghost(t){let g=$('log').querySelector('.ghost');if(!t){g?.remove();return}if(!g){g=h('p','v ghost');$('log').append(g)}g.textContent=t;$('log').scrollTop=1e9}
+function arm(ms){clearTimeout(timer);timer=setTimeout(commit,ms??+$('pause').value)}
+function hearText(t){heard=t.trim();lastVoice=Date.now();ghost(heard);if(heard)arm()}
+function listen(){
+ if(!C||C.over)return;heard='';lastVoice=Date.now();
+ if(ears==='none'){setPhase('listen','Tu turno: escribe');openType();return}
+ setPhase('listen','Te escucha: habla');
+ if(ears==='sr')startRec();else startDict()}
+function startRec(){
+ const my=++recId,base=heard;const r=rec=new SR();r.lang='es-AR';r.interimResults=true;r.continuous=!mobile;let fail='';
+ r.onresult=e=>{if(my!==recId||phase!=='listen')return;let t='';for(const x of e.results)t+=' '+x[0].transcript.trim();hearText(base+' '+t)};
+ r.onerror=e=>{fail=e.error;if(e.error==='network'&&C)C.net=(C.net||0)+1};
+ r.onend=()=>{if(my!==recId||phase!=='listen')return;
+  if(/not-allowed|service-not-allowed|audio-capture|language-not/.test(fail)||C.net>2)return noMic(fail);
+  setTimeout(()=>{if(my===recId&&phase==='listen')startRec()},180)};
+ try{r.start()}catch{setTimeout(()=>{if(my===recId&&phase==='listen')startRec()},300)}}
+function stopRec(){recId++;try{rec?.abort()}catch{}rec=null;if(ears==='dict'&&dict&&dictOn){dictOn=false;return dict.stop().catch(()=>{})}}
+let dictOn=false,fin='';
+function startDict(){fin='';dict.start().then(()=>{dictOn=true}).catch(e=>{if(phase!=='listen')return;if(e?.code==='not_granted'){ears='none';noMic('');return}setPhase('tap','Toca el botón y habla')})}
+function noMic(why){if(ears==='sr'&&dict){ears='dict';startDict();return}ears='none';note(why==='audio-capture'?'No encuentro un micrófono.':'No puedo usar el micrófono. Permítelo en el ícono a la izquierda de la dirección y recarga; si no aparece, abre la página en Chrome. Mientras tanto, puedes escribir.');listen()}
+async function commit(){clearTimeout(timer);if(!C||C.over||phase!=='listen'||!heard)return;const t=heard;heard='';phase='busy';ghost('');await stopRec();take(t)}
+function take(t){bubble('v',t);C.turns.push({role:'user',content:t});C.nag=0;reply()}
+
+/* ---------- Conversación ---------- */
+function bubble(k,t){$('log').append(h('p',k,t));$('log').scrollTop=1e9}
+const note=t=>bubble('n',t);
+async function reply(){
+ const call=C;if(call.local)return localReply(call);setPhase('think','…');call.ctl=new AbortController();
+ try{const t0=Date.now(),r=await sample([{role:'user',content:call.rules},...call.turns],{modelTier:'quick',cache:false,signal:call.ctl.signal});
+  call.lat.push(Date.now()-t0);if(call.over)return;call.err=0;
+  const end=/\[\s*CORTA/i.test(r.text);if(/\[\s*LOGRADO/i.test(r.text))call.won=true;
+  const txt=r.text.replace(/\[[^\]]*\]?/g,'').replace(/\*[^*]*\*/g,'').replace(/\s+/g,' ').trim()||(end?'Bueno, chau.':'¿Cómo? No te escuché.');
+  await speak(txt);if(call.over)return;if(end)finish('p');else listen();
+ }catch(e){if(call.over||e?.code==='cancelled')return;
+  if(e?.fatal)return finish('x',e.msg);
+  if(e?.code==='rate_limited')return finish('x',e.reason==='usage_limit'?'Llegaste al límite de uso de tu cuenta de Claude. Prueba más tarde.':'Muchas llamadas seguidas. Espera un minuto y sigue.');
+  if(/not_granted|disabled|not_declared|removed|session_expired/.test(e?.code||''))return finish('x',e.code==='session_expired'?'Tienes que volver a iniciar sesión en Claude.':'Sin permiso para usar Claude no hay prospecto. Recarga la página y permítelo.');
+  if(++call.err>1)return finish('x','Se cayó la conexión con la IA. '+(e?.msg||'Prueba de nuevo.'));
+  call.turns.pop();await speak('Perdón, se entrecortó. ¿Me repetís?',true);listen()}}
+async function localReply(call){setPhase('think','…');await sleep(450);if(call.over)return;const n=call.turns.filter(t=>t.role==='user').length;
+ if(n>=call.objs.length){call.won=true;await speak('Bueno, listo. Me contestaste todas. Chau.');if(!call.over)finish('p');return}
+ await speak(pick(['Mmm, bueno.','Ajá.','Puede ser.','No sé, eh.','Está bien.'])+' '+call.objs[n]);if(!call.over)listen()}
+async function speak(t,local){if(!local)C.turns.push({role:'assistant',content:t});bubble('p',t);setPhase('speak',`Habla ${P.name}`);await say(t);if(C&&!C.over)await sleep(120)}
+async function checkMic(){
+ if(ears!=='sr'||store.get('mic'))return;
+ await new Promise(ok=>{const r=new SR();r.lang='es-AR';const t=setTimeout(done,25000);function done(){clearTimeout(t);r.onend=r.onerror=null;try{r.abort()}catch{}ok()}
+  r.onaudiostart=()=>{store.set('mic','1');done()};r.onerror=e=>{if(/not-allowed|service-not|audio-capture/.test(e.error))ears=dict?'dict':'none';done()};r.onend=done;try{r.start()}catch{done()}})}
+async function begin(){
+ if(!sample&&mode!=='rafaga'){$('hint').textContent='Este ejercicio necesita la IA: carga tu clave en «Conexión con la IA». Sin clave puedes hacer la ráfaga.';$('con').open=true;$('con').scrollIntoView({behavior:'smooth',block:'center'});return}
+ hush();const m=mode,call=C={mode:m,level:$('level').value,local:!sample,turns:[],lat:[],err:0,at:Date.now(),p:P};
+ if(m==='rafaga')C.objs=[...shuffle(real).slice(0,3),...shuffle([...OBJ_FRIO,...OBJ_VENTA.slice(0,5)])].slice(0,8);
+ C.rules=rules();
+ try{actx??=new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch{}
+ try{if($('voice').value!=='claude'&&'speechSynthesis'in window){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch{}
+ try{navigator.wakeLock?.request('screen').then(l=>{call.lock=l}).catch(()=>{})}catch{}
+ $('log').replaceChildren();$('cheat').replaceChildren(...cheat(m,P).map(([a,b])=>h('li',null,h('b',null,a),b)));toggle('cheat','bCheat',false);toggle('type','bType',false);
+ $('who').textContent=m==='venta'||m==='rafaga'?P.name:P.biz;$('biz').textContent=m==='venta'||m==='rafaga'?P.biz:P.city;$('clock').textContent='00:00';view('live');
+ setPhase('ring','Permite el micrófono…');await checkMic();if(call.over)return;
+ setPhase('ring','Llamando…');beep(0,1);const wait=sleep(2300);
+ await wait;if(call.over)return;if(Math.random()<.4){beep(0,1);await sleep(1700);if(call.over)return}
+ call.t0=Date.now();const t=hello();
+ call.turns.push({role:'assistant',content:t});await speak(t,true);if(!call.over)listen()}
+setInterval(()=>{if(!C||C.over||!C.t0)return;const s=Math.floor((Date.now()-C.t0)/1000);$('clock').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+ if(phase==='listen'&&ears==='sr'&&!heard&&$('type').hidden&&Date.now()-lastVoice>11000)nag()},500);
+async function nag(){const call=C;call.nag=(call.nag||0)+1;phase='busy';stopRec();
+ if(call.nag>2){await speak('Bueno, no se escucha nada. Chau.');if(!call.over)finish('p');return}
+ await speak(call.nag===1?'¿Hola? ¿Me escuchás?':'¿Seguís ahí?');if(!call.over)listen()}
+function finish(by,msg){
+ const call=C;if(!call||call.over)return;call.over=true;clearTimeout(timer);if(heard&&phase==='listen')call.turns.push({role:'user',content:heard});heard='';phase='off';stopRec();call.ctl?.abort();hush();
+ beep(0,.25);beep(.45,.25);beep(.9,.25);try{call.lock?.release()}catch{}
+ call.secs=call.t0?Math.round((Date.now()-call.t0)/1000):0;call.by=by;
+ const mine=call.turns.filter(t=>t.role==='user').length;
+ if(!mine){C=null;view('home');$('hint').textContent=msg||'Cortaste antes de hablar. Prueba de nuevo.';return}
+ call.msg=msg;report(call)}
+
+/* ---------- Informe ---------- */
+const talk=c=>c.turns.map(t=>(t.role==='user'?'VENDEDOR: ':'PROSPECTO: ')+t.content).join('\n');
+async function report(call){
+ const id=`${call.at}`,row={at:call.at,mode:call.mode,level:call.level,kind:call.mode==='frio'||call.mode==='prueba'?call.p.kind:'',name:call.p.name,biz:call.p.biz,secs:call.secs,won:!!call.won,turns:call.turns,score:null,fb:null};
+ row.id=id;row.p=call.p;calls.unshift(row);showing=id;drawReport(row,call.msg);view('rep');drawHist();save(row);await grade(row)}
+async function grade(row){
+ if(!sample){row.fail='Sin la IA conectada no hay puntaje. Abajo tienes la conversación para repasarla.';if(showing===row.id)drawReport(row);return}
+ row.busy=true;row.fail='';if(showing===row.id)drawReport(row);
+ const goal={frio:'conseguir una videollamada de 5 minutos con día y momento',prueba:'hacer las preguntas, descubrir si hay un problema concreto y ofrecer la videollamada solo si lo hay',venta:'decir el precio con claridad y cerrar, o fijar un próximo paso con fecha',rafaga:'responder bien cada objeción, corto y sin discutir'}[row.mode];
+ const ask=`Sos un entrenador de ventas honesto y directo. Evaluá esta llamada de práctica. El prospecto es inventado; el vendedor es real y quiere mejorar.
+
+${GUIDE}
+
+EJERCICIO: ${MODES[row.mode].n}. Objetivo: ${goal}. Dificultad: ${row.level}.${row.kind?` Tipo de prospecto: ${KINDS[row.kind][0]}.`:''}
+El simulador marcó el objetivo como ${row.won?'LOGRADO':'NO logrado'}. ${row.secs} segundos.
+
+TRANSCRIPCIÓN (lo del vendedor sale de reconocimiento de voz: no critiques errores de escritura ni palabras mal reconocidas):
+${talk(row).slice(0,24000)}
+
+Español neutro, tuteo, frases cortas. No regales puntaje: 5 es regular, 7 es buena, 9 es excelente. Usá solo lo que está en la transcripción; las citas, textuales. Las respuestas mejores tienen que poder decirse en voz alta en 1 a 3 frases, con voseo argentino, y respetar lo prohibido del guion. En "alertas" van solo mentiras o promesas prohibidas que el vendedor dijo de verdad; si no hay, lista vacía. En "objeciones" va cada objeción que apareció (hasta 8).
+Respondé solo con este JSON:
+{"puntaje":6,"titulo":"veredicto en menos de 10 palabras","resumen":"2 frases: qué pasó y qué lo decidió","bien":["hasta 3, con cita"],"objeciones":[{"objecion":"cita del prospecto","respuesta":"cita breve de lo que contestó el vendedor","nota":"bien|regular|mal","por_que":"1 frase","mejor":"qué decir la próxima vez"}],"mejorar":["hasta 3, concretas, fuera de las objeciones"],"alertas":[],"proxima":"una sola cosa para practicar en la próxima llamada"}`;
+ try{const f=await sample.json(ask,{cache:false});if(!f||typeof f!=='object')throw{code:'invalid_json'};row.fb=f;const n=Math.round(Number(f.puntaje));row.score=n>=1&&n<=10?n:null}
+ catch(e){row.fail='No pude armar el informe. '+(e?.msg?e.msg+' ':'')+'La llamada quedó guardada.'}
+ row.busy=false;if(showing===row.id)drawReport(row);drawHist();save(row)}
+const S=x=>x==null?'':String(x),L=x=>Array.isArray(x)?x:[];
+function drawReport(r,msg){
+ const f=r.fb,out=[],head=h('div',null,h('h1',null,f?S(f.titulo):r.busy===false||r.fail?'Llamada guardada':'Preparando tu informe'),h('p',null,`${MODES[r.mode]?.n||''} con ${r.name}, de ${r.biz}. ${mmss(r.secs)}. ${r.won?MODES[r.mode].ok+'.':'Objetivo no logrado.'}`));
+ if(f)head.append(h('p',null,S(f.resumen)));else if(!r.fail)head.append(h('p',null,'Suele tardar menos de un minuto. Si no quieres esperar, llama al siguiente: el informe queda en tu historial.'));
+ const v=h('div','verdict',f&&r.score?h('b',null,S(r.score)):null,head);if(!f)v.style.gridTemplateColumns='minmax(0,1fr)';out.push(v);
+ if(msg||r.msg)out.push(h('section',null,h('p','alert',msg||r.msg)));if(msg)r.msg=msg;
+ if(r.fail||!f&&!r.busy&&r.old){const b=h('button','main','Pedir el informe');b.onclick=()=>grade(r);out.push(h('section',null,h('p',null,r.fail||'Esta llamada no tiene informe.'),h('br'),b))}
+ if(f){
+  if(L(f.alertas).length)out.push(h('section',null,h('div','alert',h('h2','mal','Esto no lo digas en una llamada real'),h('ul',null,...L(f.alertas).map(x=>h('li',null,S(x)))))));
+  if(f.proxima)out.push(h('section',null,h('h2',null,'En la próxima llamada'),h('p','say',S(f.proxima))));
+  if(L(f.objeciones).length)out.push(h('section',null,h('h2',null,'Las objeciones, una por una'),...L(f.objeciones).map(o=>{const n=S(o?.nota).toLowerCase();return h('div','obj',h('h3',null,h('span',null,`«${S(o?.objecion).replace(/^[«"]|[»"]$/g,'')}»`),h('span',n==='bien'?'bien':n==='mal'?'mal':'soft',n==='bien'?'Bien':n==='mal'?'Floja':'Regular')),h('p',null,h('small',null,'Contestaste'),S(o?.respuesta),h('small',null,S(o?.por_que))),h('p','say',h('small',null,'Mejor así'),S(o?.mejor)))})));
+  if(L(f.mejorar).length)out.push(h('section',null,h('h2',null,'Para mejorar'),h('ul','list',...L(f.mejorar).map(x=>h('li',null,S(x))))));
+  if(L(f.bien).length)out.push(h('section',null,h('h2',null,'Lo que hiciste bien'),h('ul','list',...L(f.bien).map(x=>h('li',null,S(x))))))}
+ const d=h('details','tr',h('summary',null,'Ver la conversación'),...L(r.turns).map(t=>h('p',null,h('b',null,t.role==='user'?'Tú: ':r.name+': '),S(t.content))));out.push(h('section',null,d));
+ $('again').hidden=!r.p;$('body').replaceChildren(...out)}
+const mmss=s=>`${Math.floor((s||0)/60)} min ${String((s||0)%60).padStart(2,'0')} s`;
+
+/* ---------- Historial ---------- */
+async function save(r){if(!db)return;const {id,busy,fail,old,msg,...d}=r;try{await(r.q=(r.q||Promise.resolve()).catch(()=>{}).then(()=>{const {q,...x}=d;return db.doc('calls/'+id).set(JSON.parse(JSON.stringify(x)))}))}catch{$('empty').hidden=false;$('empty').textContent='No pude guardar la última llamada en el historial.'}}
+function drawHist(){
+ const day=new Date().toDateString(),sc=calls.filter(c=>c.score).slice(0,20);
+ $('n1').textContent=calls.filter(c=>new Date(c.at).toDateString()===day).length;$('n2').textContent=calls.filter(c=>c.won).length;$('n3').textContent=sc.length?(sc.reduce((a,c)=>a+c.score,0)/sc.length).toFixed(1).replace('.',','):'–';
+ if(calls.length)$('empty').hidden=true;
+ $('hist').replaceChildren(...calls.slice(0,30).map(c=>{const b=h('button',null,h('b',null,c.score?S(c.score):'·'),h('span',null,h('strong',null,MODES[c.mode]?.n||''),h('br'),h('span','small soft',`${S(c.biz)}${c.won?' · lograda':''}`)),h('span','small soft',new Date(c.at).toLocaleDateString('es-AR',{day:'numeric',month:'short'})));b.onclick=()=>{showing=c.id;drawReport(c);view('rep')};return h('li',null,b)}))}
+
+/* ---------- Pantallas ---------- */
+function view(v){for(const x of['home','live','rep'])$(x).hidden=x!==v;if(v!=='live')scrollTo(0,0)}
+function toggle(p,b,on){on??=$(p).hidden;$(p).hidden=!on;$(b).setAttribute('aria-expanded',on)}
+function openType(){toggle('type','bType',true);$('msg').focus()}
+function drawModes(){$('modes').replaceChildren(...Object.entries(MODES).map(([k,m])=>{const b=h('button',null,m.n,h('span',null,m.d));b.setAttribute('aria-pressed',k===mode);b.onclick=()=>{mode=k;store.set('mode',k);drawModes();drawProspect()};return b}));$('kind').disabled=mode==='venta'||mode==='rafaga'}
+for(const[k,t]of[['sorpresa','Sorpresa'],...Object.entries(KINDS).map(([k,v])=>[k,v[0]])]){const o=h('option',null,t);o.value=k;$('kind').append(o)}
+for(const i of['kind','level','pause']){const v=store.get(i);if(v&&[...$(i).options].some(o=>o.value===v))$(i).value=v;$(i).onchange=()=>{store.set(i,$(i).value);if(i==='kind')newProspect()}}
+$('voice').onchange=()=>{store.set('voice',$('voice').value);newProspect();hush();say(`Hola, soy ${P.name}, de ${P.biz}.`).catch(()=>{})};
+$('start').onclick=begin;$('hang').onclick=()=>finish('v');
+$('next').onclick=()=>{showing=null;newProspect();begin()};
+$('again').onclick=()=>{const r=calls.find(c=>c.id===showing);if(r?.p){P=r.p;mode=r.mode;drawModes();drawProspect()}showing=null;begin()};
+$('back').onclick=()=>{showing=null;newProspect();$('hint').textContent='Habla normal: cuando haces silencio, te contesta.';view('home')};
+$('bCheat').onclick=()=>{toggle('cheat','bCheat');$('log').scrollTop=1e9};
+$('bType').onclick=()=>$('type').hidden?openType():toggle('type','bType',false);
+$('act').onclick=()=>{if(phase==='speak')hush();else if(phase==='tap'){setPhase('listen','Te escucha: habla');startDict()}else if(heard)commit()};
+$('type').onsubmit=e=>{e.preventDefault();const t=$('msg').value.trim();if(!t||!C||C.over)return;if(phase!=='listen'&&phase!=='tap')return;$('msg').value='';clearTimeout(timer);heard='';ghost('');phase='busy';stopRec();take(t)};
+let rs;$('real').oninput=()=>{real=$('real').value.split('\n').map(x=>x.trim()).filter(Boolean);store.set('real',$('real').value);clearTimeout(rs);$('saved').textContent='Guardando…';rs=setTimeout(async()=>{try{if(!db)throw 0;await db.doc('config/objeciones').set({text:$('real').value});$('saved').textContent='Guardado.'}catch{$('saved').textContent='Guardado solo en este dispositivo.'}},800)};
+$('real').value=store.get('real','');real=$('real').value.split('\n').map(x=>x.trim()).filter(Boolean);
+
+loadVoices();if('speechSynthesis'in window)speechSynthesis.addEventListener?.('voiceschanged',()=>{if(phase==='off'){loadVoices()}});
+drawModes();newProspect();
+let ready=false;const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+const conn=()=>use('sample').then(s=>{sample=s;ready=true;$('conS').textContent=s?'conectada':'falta tu clave';$('keyX').hidden=!s;$('key').placeholder=s?'Clave guardada en este navegador':'sk-ant-…'});conn();
+$('inf').value=IA.informe();$('inf').onchange=()=>IA.setInforme($('inf').value);
+$('keyF').onsubmit=async e=>{e.preventDefault();const k=$('key').value.trim();if(!k){$('keyM').textContent='Pega tu clave primero.';return}$('keyM').textContent='Probando la clave…';
+ try{await IA.conectar(k);$('key').value='';await conn();$('keyM').textContent='Listo, conectada. Ya puedes usar todos los ejercicios.';$('hint').textContent='Habla normal: cuando haces silencio, te contesta.'}catch(x){$('keyM').textContent=x?.msg||'No pude probar la clave. Prueba de nuevo.'}};
+$('keyX').onclick=()=>{IA.borrar();conn();$('keyM').textContent='Clave borrada de este navegador.'};
+use('tts').then(t=>{tts=t;if(t)loadVoices()});
+use('dictation').then(d=>{dict=d;if(!d)return;if(ears==='none')ears='dict';
+ d.onPartial(({text})=>{if(phase==='listen'&&ears==='dict')hearText(fin+' '+text)});
+ d.onFinal(({text})=>{if(phase==='listen'&&ears==='dict'){fin=(fin+' '+text).trim();hearText(fin)}});
+ d.onState(({state})=>{if(state==='idle'){const was=dictOn;dictOn=false;if(was&&phase==='listen'&&ears==='dict'&&!heard)setPhase('tap','Toca el botón y habla')}})});
+use('db').then(async d=>{db=d;if(!d){$('empty').textContent='No pude abrir el historial.';return}
+ try{const s=await d.collection('calls').orderBy('at','desc').limit(60).get();const have=new Set(calls.map(c=>c.id));calls=[...calls,...s.docs.filter(x=>!have.has(x.id)).map(x=>({...x.data(),id:x.id,old:true}))].sort((a,b)=>b.at-a.at);drawHist()}catch{$('empty').textContent='No pude leer el historial.'}
+ try{const s=await d.doc('config/objeciones').get();if(s.exists&&document.activeElement!==$('real')){$('real').value=S(s.data().text);real=$('real').value.split('\n').map(x=>x.trim()).filter(Boolean)}}catch{}});
+}
+</script>
+</body>
+</html>

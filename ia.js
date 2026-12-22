@@ -1,7 +1,8 @@
 /* Reemplaza lo que claude.ai le daba a la página: la IA (con tu propia clave) y el historial.
-   La clave se guarda solo en este navegador y viaja únicamente a api.anthropic.com. */
+   La clave viaja únicamente a api.anthropic.com. Se olvida al cerrar la pestaña, salvo que se pida recordarla:
+   lo recordado lo pueden leer las demás páginas publicadas en este mismo dominio (*.github.io del usuario). */
 {
-const K='sim-clave',M='sim-informe',ls=localStorage;
+const K='sim-clave',M='sim-informe',ls=localStorage,ss=sessionStorage;
 const CHAT='claude-haiku-5-5'; // el prospecto: el más rápido, para que no haya silencios
 const client=key=>new AnthropicSDK({apiKey:key,dangerouslyAllowBrowser:true,maxRetries:1});
 function explain(e){
@@ -27,11 +28,12 @@ function sampler(key){
   if(r.stop!=='end_turn')throw{code:'invalid_json'};return JSON.parse(r.text)};
  return s}
 const IA=window.IA={
- clave:()=>ls.getItem(K)||'',
+ clave:()=>ss.getItem(K)||ls.getItem(K)||'',
+ recordada:()=>!!ls.getItem(K),
  informe:()=>ls.getItem(M)||'claude-opus-5-6',
  setInforme:v=>ls.setItem(M,v),
- borrar:()=>ls.removeItem(K),
- async conectar(key){await ask(key,{model:CHAT,max_tokens:64,thinking:{type:'disabled'},output_config:{effort:'low'},messages:[{role:'user',content:'Respondé solo con la palabra: ok'}]},{timeout:20000});ls.setItem(K,key)}};
+ borrar(){ss.removeItem(K);ls.removeItem(K)},
+ async conectar(key,recordar=false){await ask(key,{model:CHAT,max_tokens:64,thinking:{type:'disabled'},output_config:{effort:'low'},messages:[{role:'user',content:'Respondé solo con la palabra: ok'}]},{timeout:20000});IA.borrar();(recordar?ls:ss).setItem(K,key)}};
 /* Historial en este navegador: las últimas 100 llamadas */
 const read=c=>{try{return JSON.parse(ls.getItem('sim-db-'+c))||{}}catch{return{}}};
 const db={

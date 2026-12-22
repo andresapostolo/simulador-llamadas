@@ -141,11 +141,12 @@ details[open]>summary::before{content:"–"}
       <p class="small soft">Sin clave funciona la ráfaga de objeciones, sin puntaje. Con tu clave de la API de Claude, los prospectos te contestan de verdad y recibes el informe.</p>
       <form id="keyF" style="display:grid;gap:12px;margin-top:12px">
         <label>Clave de la API<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+        <label style="display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500"><input id="rem" type="checkbox" style="width:22px;height:22px;min-height:0;flex:none;accent-color:var(--or)">Recordarla en este dispositivo</label>
         <label>Quién hace el informe<select id="inf"><option value="claude-opus-5-6">Claude Opus: el más exigente</option><option value="claude-haiku-5-5">Claude Haiku: el más barato</option></select></label>
         <div style="display:flex;flex-wrap:wrap;gap:10px"><button class="main">Conectar</button><button type="button" id="keyX">Borrar la clave</button></div>
         <p class="small" id="keyM" role="status"></p>
       </form>
-      <p class="small soft">Se crea en <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener" style="color:inherit">platform.claude.com</a> y se paga por uso: el plan Pro de Claude no lo incluye. Queda guardada solo en este navegador: cárgala también en el celular y no lo hagas en un dispositivo prestado.</p>
+      <p class="small soft">Se crea en <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener" style="color:inherit">platform.claude.com</a> y se paga por uso: el plan Pro de Claude no lo incluye. Se olvida al cerrar la pestaña, salvo que marques «Recordarla». Si la recuerdas, las otras páginas que publiques en tu mismo dominio de GitHub también podrían leerla: usa una clave de un solo workspace, con vencimiento y un límite de gasto bajo.</p>
     </details>
     <details>
       <summary>Objeciones reales que escuchaste</summary>
@@ -174,7 +175,7 @@ details[open]>summary::before{content:"–"}
 </main>
 
 <script src="anthropic.js"></script>
-<script src="ia.js"></script>
+<script src="ia.js?v=2"></script>
 <script>
 {
 const $=i=>document.getElementById(i), pick=a=>a[Math.floor(Math.random()*a.length)], sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -459,11 +460,11 @@ $('real').value=store.get('real','');real=$('real').value.split('\n').map(x=>x.t
 loadVoices();if('speechSynthesis'in window)speechSynthesis.addEventListener?.('voiceschanged',()=>{if(phase==='off'){loadVoices()}});
 drawModes();newProspect();
 let ready=false;const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
-const conn=()=>use('sample').then(s=>{sample=s;ready=true;$('conS').textContent=s?'conectada':'falta tu clave';$('keyX').hidden=!s;$('key').placeholder=s?'Clave guardada en este navegador':'sk-ant-…'});conn();
+const conn=()=>use('sample').then(s=>{sample=s;ready=true;$('conS').textContent=s?'conectada':'falta tu clave';$('keyX').hidden=!s;$('key').placeholder=s?(IA.recordada()?'Clave recordada en este dispositivo':'Clave cargada hasta cerrar la pestaña'):'sk-ant-…'});conn();
 $('inf').value=IA.informe();$('inf').onchange=()=>IA.setInforme($('inf').value);
 $('keyF').onsubmit=async e=>{e.preventDefault();const k=$('key').value.trim();if(!k){$('keyM').textContent='Pega tu clave primero.';return}$('keyM').textContent='Probando la clave…';
- try{await IA.conectar(k);$('key').value='';await conn();$('keyM').textContent='Listo, conectada. Ya puedes usar todos los ejercicios.';$('hint').textContent='Habla normal: cuando haces silencio, te contesta.'}catch(x){$('keyM').textContent=x?.msg||'No pude probar la clave. Prueba de nuevo.'}};
-$('keyX').onclick=()=>{IA.borrar();conn();$('keyM').textContent='Clave borrada de este navegador.'};
+ try{await IA.conectar(k,$('rem').checked);$('key').value='';await conn();$('keyM').textContent='Listo, conectada. Ya puedes usar todos los ejercicios.';$('hint').textContent='Habla normal: cuando haces silencio, te contesta.'}catch(x){$('keyM').textContent=x?.msg||'No pude probar la clave. Prueba de nuevo.'}};
+$('keyX').onclick=()=>{IA.borrar();conn();$('keyM').textContent='Clave borrada.'};
 use('tts').then(t=>{tts=t;if(t)loadVoices()});
 use('dictation').then(d=>{dict=d;if(!d)return;if(ears==='none')ears='dict';
  d.onPartial(({text})=>{if(phase==='listen'&&ears==='dict')hearText(fin+' '+text)});

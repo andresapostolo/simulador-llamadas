@@ -21,7 +21,7 @@ async function ask(key,body,opt){
  if(r.stop_reason==='refusal'||!text)throw{code:'empty',msg:'La IA no respondió.'};
  return{text,stop:r.stop_reason}}
 const str={type:'string'},list={type:'array',items:str},obj=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
-const INFORME=obj({puntaje:{type:'integer'},titulo:str,resumen:str,bien:list,objeciones:{type:'array',items:obj({objecion:str,respuesta:str,nota:{type:'string',enum:['bien','regular','mal']},por_que:str,mejor:str})},mejorar:list,alertas:list,proxima:str});
+const INFORME=obj({puntaje:{type:'integer'},titulo:str,resumen:str,etapas:{type:'array',items:obj({etapa:str,nota:{type:'string',enum:['bien','regular','mal','no llegó']},por_que:str})},bien:list,objeciones:{type:'array',items:obj({objecion:str,respuesta:str,nota:{type:'string',enum:['bien','regular','mal']},por_que:str,mejor:str})},mejorar:list,alertas:list,proxima:str});
 function sampler(key){
  const s=(messages,{signal}={})=>ask(key,{model:CHAT,max_tokens:1024,thinking:{type:'disabled'},output_config:{effort:'low'},messages},{signal,timeout:20000});
  s.json=async text=>{const r=await ask(key,{model:IA.informe(),max_tokens:16000,output_config:{effort:'medium',format:{type:'json_schema',schema:INFORME}},messages:[{role:'user',content:text}]},{timeout:180000});

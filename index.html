@@ -101,6 +101,7 @@ details[open]>summary::before{content:"–"}
 .obj small{display:block;font-size:14px;color:var(--soft);font-weight:650}
 .say{font-weight:650}
 .bien{color:var(--ok)}.mal{color:var(--bad)}
+.et{display:flex;justify-content:space-between;gap:12px}
 .list li{padding:10px 0;border-top:1px solid var(--line)}
 .alert{border:2px solid var(--bad);border-radius:16px;padding:16px 18px}
 .tr p{padding:6px 0}.tr b{font-weight:750}
@@ -138,7 +139,7 @@ details[open]>summary::before{content:"–"}
     </section>
     <details id="con">
       <summary>Conexión con la IA: <span id="conS" style="margin-left:5px"></span></summary>
-      <p class="small soft">Sin clave funciona la ráfaga de objeciones, sin puntaje. Con tu clave de la API de Claude, los prospectos te contestan de verdad y recibes el informe.</p>
+      <p class="small soft">Sin clave funcionan las dos ráfagas de objeciones, sin puntaje. Con tu clave de la API de Claude, los prospectos te contestan de verdad y recibes el informe.</p>
       <form id="keyF" style="display:grid;gap:12px;margin-top:12px">
         <label>Clave de la API<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
         <label style="display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500"><input id="rem" type="checkbox" style="width:22px;height:22px;min-height:0;flex:none;accent-color:var(--or)">Recordarla en este dispositivo</label>
@@ -175,7 +176,7 @@ details[open]>summary::before{content:"–"}
 </main>
 
 <script src="anthropic.js"></script>
-<script src="ia.js?v=2"></script>
+<script src="ia.js?v=3"></script>
 <script>
 {
 const $=i=>document.getElementById(i), pick=a=>a[Math.floor(Math.random()*a.length)], sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -185,6 +186,8 @@ const store={get(k,d){try{return localStorage.getItem('sim-'+k)??d}catch{return 
 
 /* ---------- Contenido ---------- */
 const MODES={
+ form:{n:'Llamada por formulario',d:'Entender, aconsejar y agendar',ok:'Próximo paso acordado'},
+ rafagaf:{n:'Ráfaga del formulario',d:'Ocho objeciones de quien dejó sus datos',ok:'Ráfaga completa'},
  frio:{n:'Llamada en frío',d:'Conseguir la videollamada de 5 minutos',ok:'Reunión conseguida'},
  rafaga:{n:'Ráfaga de objeciones',d:'Ocho seguidas, sin respiro',ok:'Ráfaga completa'},
  prueba:{n:'Prueba del rubro',d:'Preguntar primero, ofrecer después',ok:'Reunión conseguida'},
@@ -224,7 +227,7 @@ const GUIDE=`LO QUE ENSEÑA EL GUION DEL VENDEDOR (se llama Andrés, es de Córd
 - Reunión de venta: muestra el sitio y cómo está frente a los tres primeros de Google. Precio + una línea con lo que incluye + silencio, sin justificar. Pregunta útil: "¿Qué te falta para decidir?"
 - Oferta (2026-12-31): un solo plan mensual, sin pago inicial. $340.000 pesos por mes para los primeros 3 clientes (desde el cuarto, $497.000). Para negocios de servicios a domicilio. Incluye publicidad en Google (la base), sitio web de 20 páginas sin costo, ficha de Google, reseñas, reporte semanal, respuestas rápidas y seguimiento de presupuestos. La plata de los anuncios la paga el cliente directo a Google y el monto se define en la reunión; el costo total se dice claro. Plazos: web, ficha y anuncios andando en 10 días desde que completa el formulario. Garantía incondicional de 30 días desde el pago de ese mes: si no está conforme, se devuelve la mensualidad (no la plata de los anuncios). Si cancela: el dominio es suyo y la web se da de baja o la compra por 500 dólares. Cómo lo explica: que lo encuentren en Google o ChatGPT, le escriban por WhatsApp y consiga más trabajos.
 - PROHIBIDO: inventar referidos o clientes, decir que el sitio ya está hecho en la llamada en frío, prometer resultados, cantidad de consultas o posiciones en Google.`;
-const cheat=(m,p)=>{const open=`Hola, ¿qué tal? ¿Hablo con ${p.biz}? Soy Andrés. Te llamo porque vi tus reseñas en Google: por ejemplo, ${p.rev[0]} cuenta que ${p.rev[1]}. Se nota que trabajás muy bien`;
+const cheat=(m,p)=>{if(m==='form')return cheatForm(p);if(m==='rafagaf')return C.objs.filter(o=>ANS[o]).map(o=>[`«${o}»`,ANS[o]]);const open=`Hola, ¿qué tal? ¿Hablo con ${p.biz}? Soy Andrés. Te llamo porque vi tus reseñas en Google: por ejemplo, ${p.rev[0]} cuenta que ${p.rev[1]}. Se nota que trabajás muy bien`;
  const wpp=['«Mandámelo por WhatsApp»','Todavía no lo armé, lo preparo con los datos de tu ficha y no lo publico a tu nombre. La mejor forma de verlo es una videollamada de cinco minutos. ¿Te queda cómodo hoy a la tarde o mañana a la mañana?'];
  const lleno=['«No doy abasto»','¿Y es así todo el año, o hay meses más flojos? (Si afloja) ¿Te gustaría trabajar en otoño como trabajás ahora? (Sí) Entonces este es el momento: a cada cliente que atendés hoy le podés pedir una reseña, y eso ayuda a que te elijan cuando baja el trabajo. Me ofrezco a armarte un sitio con los datos de tu ficha, sin costo, para que lo veas. ¿Te queda cómodo una videollamada de cinco minutos hoy a las 8 de la noche o mañana al mediodía?'];
  const fiestas=['«Después de las fiestas»','Dale, te entiendo. ¿Qué va a cambiar en dos semanas? (Si quiere esperar igual) Perfecto, ¿te llamo el lunes 4 de enero al mediodía o a las 6 de la tarde?'];
@@ -234,8 +237,99 @@ const cheat=(m,p)=>{const open=`Hola, ¿qué tal? ¿Hablo con ${p.biz}? Soy Andr
  if(m==='prueba')return[['Apertura',open+'.'],['Permiso','Estoy hablando con empresas de climatización para entender cómo les llegan los trabajos. ¿Te puedo hacer tres o cuatro preguntas rápidas?'],['Preguntas, de a una','¿Cuántos son trabajando? · ¿Cómo te fue en marzo, abril y mayo? · ¿Pagás algo para conseguir trabajos? · La semana pasada, ¿te quedaron consultas sin contestar? · Cuando pasás un presupuesto y no responden, ¿qué hacés?'],lleno,['«¿Por qué ahora?»','Un sitio nuevo tarda unos dos o tres meses, como mínimo, en empezar a traer consultas. Si arrancamos en enero, llegás a marzo o abril con eso armado.'],['Solo si le faltan trabajos o tiene meses flojos','Por lo que me contás, hoy te están entrando pocos trabajos (o: en otoño te baja el trabajo). Yo me dedico a eso: que te encuentren cuando alguien busca en Google un instalador en tu zona. Me ofrezco a armarte un sitio con los datos de tu ficha, sin costo, para que lo veas. ¿Te queda cómodo una videollamada de cinco minutos hoy a la tarde o mañana a la mañana?'],['Solo si dijo que se le pasan mensajes','Yo me dedico a que te lleguen más consultas de trabajos en tu zona, y lo de los mensajes que se te pasan también está incluido. Me ofrezco a armarte un sitio con los datos de tu ficha, sin costo. ¿Una videollamada de cinco minutos hoy a la tarde o mañana a la mañana?'],fiestas,wpp];
  return[['Apertura',open+', pero no encontré un sitio web tuyo. Me ofrezco a armarte uno con los datos de tu ficha, sin costo, para que lo veas. ¿Te interesaría verlo?'],wpp,...rest]};
 
+/* ---------- Contacto que completó el formulario (llamada de prospección) ---------- */
+const isForm=m=>m==='form'||m==='rafagaf',isR=m=>m==='rafaga'||m==='rafagaf';
+const FKINDS={
+ f_decidido:['Le interesa de verdad','Querés resolverlo este mes. Contestás bien y contás tus números si te preguntan. Hacés preguntas razonables sobre cómo funciona y querés entender qué te va a mostrar antes de decir que sí.'],
+ f_olvido:['No recuerda el formulario','No te acordás de haber dejado tus datos: "¿qué formulario?". Si te recuerda con calma qué pusiste, te ubicás y seguís la charla. Si insiste o se ofende, cortás.'],
+ f_manejando:['Está manejando','Estás manejando, con ruido, y no podés hablar. Si te propone llamarte a una hora concreta, aceptás. Si igual te hace el cuestionario, te molestás.'],
+ f_whatsapp:['«Hablemos por WhatsApp»','Estás a full y querés que todo sea por WhatsApp. Insistís una o dos veces. Aceptás una llamada más tarde si te explica para qué sirve y te propone una hora.'],
+ f_averigua:['Solo está averiguando','Contestás corto y sin compromiso: "estaba viendo nomás". Si te preguntan directo si lo querés resolver ahora o más adelante, lo pensás y decís la verdad: te preocupa, pero lo venís pateando.'],
+ f_temporada:['Fuera de temporada','Ahora casi no tenés trabajo por la época y querés dejarlo para cuando arranque la temporada. Cambiás de idea solo si te hace ver, sin apurarte, que conviene llegar con todo armado. Si no, aceptás que te llame en una fecha concreta.'],
+ f_conagencia:['Ya tiene quien le hace los anuncios','Un amigo de hace veinte años te maneja la publicidad y no lo querés dejar. No estás seguro de que funcione, pero lo contás solo si te preguntan qué resultado te da. Te abrís si te aclara que no tenés que cambiarlo.'],
+ f_redes:['Quiere que le muevan el Instagram','Vos pediste ayuda pensando en Instagram y preguntás varias veces por las redes. Que te busquen en Google ni se te ocurrió. Si te dice con honestidad qué hace y qué no, y te lo explica fácil, lo considerás.'],
+ f_socio:['Tiene socios','Te interesa, pero decidís con dos socios y siempre volvés a eso: "lo tengo que hablar con los chicos". Aceptás una videollamada si los incluye.'],
+ f_precio:['«¿Pero cuánto sale?»','Querés el precio ya, antes de contestar preguntas. Si te esquiva dos veces, desconfiás. Si te lo dice claro o te explica con sinceridad cuándo te lo va a decir, seguís.'],
+ f_quemado:['Lo llamaron otras agencias','Esta semana ya te llamaron tres agencias que prometían maravillas. Estás cansado y contestás a la defensiva. Te aflojás si te escucha y te dice algo concreto de tu negocio.'],
+ f_noencaja:['No es cliente para ti','Vendés ropa por internet a todo el país, no hacés servicios a domicilio. Contestás bien lo que te preguntan. Si el vendedor te dice con honestidad que lo suyo no es para vos, le agradecés de verdad. Si igual te quiere vender, seguís la charla, pero no entendés para qué te sirve.']};
+const OBJ_FORM=[
+ ['¿Quién habla? Yo no completé ningún formulario.','Soy Andrés. Te lo recuerdo: hace unos días dejaste tus datos porque querías más trabajos. ¿Sigue siendo así? Si no, no te molesto más.'],
+ ['Estoy manejando, ahora no puedo.','Dale, no te molesto. ¿Te llamo hoy a las 6 de la tarde o mañana al mediodía?'],
+ ['Mandame todo por WhatsApp y lo veo.','Dale, te escribo para que te quede mi número. Para no hacerte mil preguntas por ahí, hablamos cinco minutos cuando te liberes. ¿Hoy a las 6 o mañana al mediodía?'],
+ ['¿Pero cuánto sale?','Es un plan mensual. Primero quiero ver si te sirve, y en la videollamada te muestro todo con el precio. (Si insiste) Son 340.000 pesos por mes, más lo que pongas en anuncios, que se lo pagás directo a Google. (Silencio.)'],
+ ['A mí la publicidad me la maneja un amigo.','Perfecto, no te pido que lo cambies. ¿Y cómo te viene funcionando? ¿Te llegan trabajos de gente que te busca en Google?'],
+ ['Yo lo que quiero es que me muevan el Instagram.','Te soy sincero: redes no manejo. Me dedico a que te encuentren en Google cuando alguien ya está buscando lo que hacés. Si lo que buscás es solo Instagram, no soy la persona. ¿Te interesa ver lo otro?'],
+ ['Lo tengo que hablar con mis socios.','Buenísimo, que vengan a la videollamada así lo ven juntos. ¿Les queda mejor mañana al mediodía o a las 7 de la tarde?'],
+ ['Ahora estoy fuera de temporada, hablemos más adelante.','¿Cuándo te arranca la temporada? (Escucha) Un sitio nuevo tarda dos o tres meses, como mínimo, en empezar a traer consultas. ¿Lo vemos ahora para llegar a tiempo, o preferís que te llame más adelante?'],
+ ['Ya me llamaron tres agencias esta semana.','Me imagino. ¿Y qué fue lo que no te cerró de lo que te ofrecieron?'],
+ ['Ya pago anuncios y me escriben puros curiosos.','¿Y a dónde llegan cuando tocan el anuncio, directo al WhatsApp o a una página?'],
+ ['Estaba averiguando nomás, no tengo apuro.','Todo bien. ¿Es algo que querés resolver ahora o preferís que te llame más adelante?'],
+ ['Página ya tengo.','Sí, la estuve mirando. ¿Te llegan trabajos desde ahí?'],
+ ['¿Y me asegurás que salgo primero en Google?','No, eso no lo puede asegurar nadie. Sí te puedo mostrar qué tienen los tres primeros de tu zona que a vos te falta.'],
+ ['¿Con qué empresas trabajaste vos?','Estoy arrancando y no tengo casos para mostrarte. Por eso los primeros tres clientes tienen un precio más bajo, y tenés 30 días de garantía.']];
+const ANS=Object.fromEntries([...OBJ_FORM,
+ ['Mandámelo por WhatsApp y lo veo.','Todavía no lo armé, lo preparo con los datos de tu ficha y no lo publico a tu nombre. La mejor forma de verlo es una videollamada de cinco minutos. ¿Te queda cómodo hoy a la tarde o mañana a la mañana?'],
+ ['No me interesa, gracias.','Dale, gracias por atenderme. (Corta y sigue con el próximo.)'],
+ ['Estoy en un trabajo, no puedo hablar.','Dale, ¿te llamo hoy a la tarde o mañana a la mañana?'],
+ ['¿Y cuánto me sale esto?','Verlo es gratis. Si te gusta, vemos qué incluye y cuánto cuesta.'],
+ ['Ya tuve una página y no me sirvió para nada.','¿Y hoy cómo conseguís clientes?'],
+ ['A mí me llegan todos por recomendación.','Perfecto. ¿Y a los que te buscan en Google, a quién le llaman hoy?'],
+ ['Estoy tapado de trabajo, no necesito más clientes.','¿Y es así todo el año, o hay meses más flojos?'],
+ ['Llamame después de las fiestas.','Dale, te entiendo. ¿Qué va a cambiar en dos semanas?'],
+ ['Dejame pensarlo y te aviso.','¿Qué te falta para decidir?'],
+ ['¿Y qué garantía me das?','Tenés 30 días desde el pago: si no estás conforme, te devuelvo la mensualidad. La plata de los anuncios no, porque esa la cobra Google.'],
+ ['¿Aparte de eso tengo que pagar los anuncios?','Sí, van aparte y los pagás directo a Google. El monto lo definimos juntos.']]);
+const RUBROS=[
+ {r:'climatización',biz:BIZ,serv:['la instalación de aires','el service de aires'],baja:'en otoño se te cae el trabajo'},
+ {r:'service de calderas',biz:['Calderas del Centro','Hogar Cálido Service'],serv:['el service de calderas','el arreglo de radiadores'],baja:'de noviembre a marzo casi no entra nada'},
+ {r:'techos e impermeabilización',biz:['Techos La Cañada','Impermeables del Sur'],serv:['la impermeabilización de techos','el arreglo de goteras'],baja:'cuando no llueve nadie se acuerda del techo'},
+ {r:'plomería y gas',biz:['Plomería San Vicente','Gas y Agua Alberdi'],serv:['las destapaciones','las instalaciones de gas'],baja:'es parejo, pero hay semanas sin un solo llamado'},
+ {r:'electricidad',biz:['Electricidad Pueyrredón','Voltio Servicios'],serv:['los tableros eléctricos','las urgencias eléctricas'],baja:'enero es flojo'},
+ {r:'fumigación',biz:['Control de Plagas del Valle','Fumigaciones Nativo'],serv:['la fumigación de casas','el control de roedores'],baja:'en invierno baja a la mitad'}];
+const ROPA={r:'venta de ropa por internet',biz:['Amapola Indumentaria','Tienda Jacinta'],serv:['los vestidos','la ropa de fiesta'],baja:'enero y febrero son flojos'};
+const WEB=[
+ ['tiene un sitio de una sola página para todo','La página que tenés está bien, pero es una sola para todo. Conviene una página por cada servicio y por cada zona donde trabajás: así Google entiende qué hacés y dónde.'],
+ ['no aparece ningún sitio, solo su Instagram','Busqué lo que hacés en tu zona y no encontré un sitio tuyo. El que busca ahí encuentra a otros.'],
+ ['tiene un sitio con un «Hello world» de ejemplo en la portada','Entré a tu página y en la portada quedó un texto de ejemplo, un «Hello world». Se arregla fácil, pero al que entra le resta confianza.']];
+const FICHA=[
+ ['no tiene ficha de Google','No encontré tu ficha de Google. Es gratis y la podés crear vos: ahí se juntan las reseñas.'],
+ ['tiene 9 reseñas, la última de hace ocho meses','Tenés 9 reseñas y la última es de hace ocho meses. Al cliente que atendés hoy ya le podés pedir una, es gratis.'],
+ ['tiene 23 reseñas y ninguna foto de sus trabajos','Tenés 23 reseñas, pero ninguna foto de tus trabajos. Las podés subir hoy desde el teléfono, es gratis.']];
+function newLead(kind){
+ const no=kind==='f_noencaja',L=no?ROPA:kind==='f_temporada'?RUBROS[1]:pick(RUBROS),d=pick([1,2,2,3,5]);
+ return{r:L.r,biz:pick(L.biz),serv:pick(L.serv),baja:L.baja,hace:d===1?'ayer':`hace ${d} días`,want:no?'vender más':kind==='f_redes'?'crecer en Instagram y conseguir clientes':pick(['conseguir trabajos de forma más constante','depender menos de las recomendaciones','que me lleguen más consultas']),
+  chan:no?'por Mercado Libre y por anuncios':pick(['casi todos por recomendación','por Instagram y Facebook','por clientes viejos que te vuelven a llamar']),
+  ads:no||kind==='f_conagencia'?'te los maneja un amigo de toda la vida; gastás unos cien mil pesos por semana':pick(['no pagás nada','pagás unos cien mil pesos por semana en Instagram y los manejás vos','pagaste unos meses en Instagram, te escribían curiosos y los cortaste']),
+  base:pick(['unos trescientos, y nunca les volviste a escribir','unos setecientos, de los que doscientos te siguen comprando','ni idea, están todos en el WhatsApp']),
+  web:no?['tiene una tienda online andando','Tu tienda está andando y vendés a todo el país. Yo trabajo con servicios a domicilio, así que no soy la mejor opción para vos.']:pick(WEB),ficha:no?['no tiene ficha de Google','']:pick(FICHA)}}
+const TOP='los tres primeros de su zona tienen entre 60 y 140 reseñas';
+const FGUIDE=`- Es una llamada de PROSPECCIÓN a alguien que vio un anuncio y completó un formulario. No es en frío, y tampoco es la reunión de venta: acá no se cierra ni se negocia.
+- Objetivo: entender el negocio, ver si encaja, darle un consejo útil y dejar agendada una videollamada con día y momento.
+- 1 Apertura: saluda por el nombre, dice quién es, recuerda el formulario y pregunta si tiene cinco minutos. Muchos no se acuerdan: es normal, se lo recuerda con lo que escribieron.
+- 2 Preguntas, de a una y escuchando: qué servicio quiere hacer crecer primero, de dónde le llegan los clientes, si paga anuncios y quién los maneja, en qué meses se le afloja, si probó con una agencia, si les pide reseña a los clientes que termina. No hace falta hacerlas todas. En esta parte tiene que hablar más el prospecto.
+- 3 Devolución: dos cosas concretas que vio en Google sobre ESE negocio, en palabras simples, con algo que el dueño pueda hacer gratis aunque no contrate. Corta: no es una clase. Sin tecnicismos (SEO, indexar, landing).
+- 4 Encaje y urgencia: pregunta si lo quiere resolver ahora o más adelante. Si no encaja (por ejemplo, no hace servicios a domicilio), se lo dice con honestidad y no le vende: eso es una buena llamada.
+- 5 Próximo paso: propone la videollamada con dos horarios concretos. Si tiene socios, los suma. "Te mando info" sin fecha no es un próximo paso.
+- Si está manejando u ocupado: no hace el cuestionario, acuerda una hora concreta y corta. Eso también es una buena llamada.
+- "Mandámelo por WhatsApp": acepta escribirle, explica que en cinco minutos se evitan mil mensajes y propone una hora.
+- "¿Cuánto sale?": la primera vez puede decir que lo muestra con el precio en la videollamada. Si insiste, lo dice claro: precio, que los anuncios van aparte, y silencio.
+- Si pide Instagram: dice con honestidad que no maneja redes.
+- Tono: alguien que quiere ayudar, no vender. No insiste ni apura.
+- PROHIBIDO también: ofrecer filtrar las reseñas malas o publicar solo las buenas (Google no lo permite), e inventar algo que "vio" del negocio.`;
+const guide=m=>{if(!isForm(m))return GUIDE;const g=GUIDE.split('\n');return[g[0],FGUIDE,...g.filter(l=>/^- (Promesa|Oferta|PROHIBIDO|Siempre ofrece)/.test(l))].join('\n')};
+const cheatForm=p=>{const l=p.lead;return[
+ ['Lo que sabes de este contacto',`Completó el formulario ${l.hace}: «${l.want}». Rubro: ${l.r}. En Google: ${l.web[0]}; ${l.ficha[0]}; ${TOP}.`],
+ ['1. Apertura',`Hola, ${p.name}, ¿cómo andás? Soy Andrés. Te llamo porque completaste el formulario: pusiste que querías ${l.want.replace('me lleguen','te lleguen')}. ¿Tenés cinco minutos?`],
+ ['2. Permiso','Te hago unas preguntas para ver si te puedo ayudar. Si no tiene sentido, te lo digo.'],
+ ['3. Preguntas, de a una','¿Qué servicio te interesa hacer crecer primero? · ¿De dónde te llegan hoy los clientes? · ¿Pagás anuncios? ¿Los manejás vos? · ¿Qué meses se te afloja? · ¿Ya probaste con una agencia? · Cuando terminás un trabajo, ¿pedís una reseña?'],
+ ['4. Devolución, con lo que viste',[l.web[1],l.ficha[1]].filter(Boolean).join(' ')],
+ ['5. ¿Ahora o más adelante?','¿Es algo que querés resolver ahora o preferís que hablemos más adelante?'],
+ ['6. Próximo paso','Por lo que me contás, creo que te puedo ayudar. Hagamos una videollamada: te muestro cómo estás en Google y cómo trabajaríamos. ¿Te queda mejor mañana al mediodía o a las 6 de la tarde?'],
+ ['Si no es cliente para ti','Te soy sincero: trabajo con servicios a domicilio y para lo tuyo no soy la mejor opción. No te quiero vender algo que no te sirve.'],
+ ...OBJ_FORM.map(([o,a])=>[`«${o}»`,a])]};
+
 /* ---------- Estado ---------- */
-let sample=null,tts=null,dict=null,db=null,mode=MODES[store.get('mode')]?store.get('mode'):'frio',P=null,C=null,calls=[],real=[],voices=[],actx=null,phase='off',heard='',lastVoice=0,timer=0,rec=null,recId=0,showing=null;
+let sample=null,tts=null,dict=null,db=null,mode=MODES[store.get('mode')]?store.get('mode'):'form',P=null,C=null,calls=[],real=[],voices=[],actx=null,phase='off',heard='',lastVoice=0,timer=0,rec=null,recId=0,showing=null;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition, mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 let ears=SR?'sr':'none';
 const MALE=/tom[aá]s|jorge|[aá]lvaro|diego|pablo|ra[uú]l|gonzalo|alonso|male\b/i,FEM=/elena|helena|sabina|laura|dalia|elvira|paulina|m[oó]nica|female|salom/i;
@@ -244,13 +338,13 @@ const MALE=/tom[aá]s|jorge|[aá]lvaro|diego|pablo|ra[uú]l|gonzalo|alonso|male\
 const curVoice=()=>voices.find(v=>v.voiceURI===$('voice').value);
 function newProspect(){
  const v=curVoice(),g=v?(MALE.test(v.name)?'m':FEM.test(v.name)?'f':0):0;
- const [name,sex]=pick(PEOPLE.filter(x=>!g||x[1]===g)),k=$('kind').value,kind=k==='sorpresa'?pick(Object.keys(KINDS)):k;
- P={name,sex,kind,secret:k==='sorpresa',biz:pick(BIZ),city:pick(CITY),n:14+Math.floor(Math.random()*170),rate:(4.3+Math.random()*.7).toFixed(1).replace('.',','),rev:pick(REV),tec:pick([1,2,2,3,3,4,6]),miss:pick(['unas cinco o seis consultas por semana','un par por día en temporada','casi ninguna, tu señora contesta todo','no llevás la cuenta, pero sabés que varias']),fall:pick(['flojo, casi sin trabajo','bien, con calefacción se mantuvo','más o menos, bajó a la mitad'])};
+ const [name,sex]=pick(PEOPLE.filter(x=>!g||x[1]===g)),k=$('kind').value,form=isForm(mode),kind=k==='sorpresa'?pick(Object.keys(form?FKINDS:KINDS)):k,lead=form?newLead(kind):null;
+ P={name,sex,kind,secret:k==='sorpresa',lead,biz:lead?lead.biz:pick(BIZ),city:pick(CITY),n:14+Math.floor(Math.random()*170),rate:(4.3+Math.random()*.7).toFixed(1).replace('.',','),rev:pick(REV),tec:kind==='f_socio'?3:pick([1,2,2,3,3,4,6]),miss:pick(['unas cinco o seis consultas por semana','un par por día en temporada','casi ninguna, tu señora contesta todo','no llevás la cuenta, pero sabés que varias']),fall:pick(['flojo, casi sin trabajo','bien, con calefacción se mantuvo','más o menos, bajó a la mitad'])};
  drawProspect()}
 function drawProspect(){
- const b=h('button',null,'Otro');b.onclick=newProspect;const r=mode==='rafaga';
- $('pro').replaceChildren(h('div','row',h('strong',null,P.biz),b),h('span',null,r?`${P.name}, ${P.city}`:`${P.city} · ${P.n} reseñas · ${P.rate} · sin sitio web`),
-  h('blockquote',null,r?'Te tira ocho objeciones, una atrás de otra. Contesta cada una en una o dos frases.':`${P.rev[0]} cuenta en su reseña que ${P.rev[1]}.`),h('span','small','Negocio inventado para practicar.'))}
+ const b=h('button',null,'Otro');b.onclick=newProspect;const r=isR(mode),l=mode==='form'&&P.lead;
+ $('pro').replaceChildren(...[h('div','row',h('strong',null,P.biz),b),h('span',null,l?`${P.name}, ${P.city} · ${l.r}`:r?`${P.name}, ${P.city}`:`${P.city} · ${P.n} reseñas · ${P.rate} · sin sitio web`),
+  h('blockquote',null,l?`Completó tu formulario ${l.hace}: «${l.want}».`:r?'Te tira ocho objeciones, una atrás de otra. Contesta cada una en una o dos frases.':`${P.rev[0]} cuenta en su reseña que ${P.rev[1]}.`),l?h('span',null,`Lo que viste en Google antes de llamar: ${l.web[0]}; ${l.ficha[0]}; ${TOP}.`):null,h('span','small','Negocio inventado para practicar.')].filter(Boolean))}
 
 /* ---------- Instrucciones para Claude ---------- */
 function rules(){
@@ -261,17 +355,32 @@ function rules(){
 
 CÓMO HABLÁS
 - Escribí SOLO las palabras que esa persona dice en voz alta. Sin acotaciones, comillas, nombres, asteriscos ni emojis.
-- Una o dos oraciones cortas, como máximo 30 palabras. Es una charla por teléfono.
+- Una o dos oraciones cortas, como máximo 30 palabras${m==='form'?' (45 si te preguntan algo abierto sobre tu trabajo)':''}. Es una charla por teléfono.
 - Español de Argentina, voseo, natural, de laburante. Números en palabras.
 - Lo que leés del vendedor sale de un reconocimiento de voz: puede tener palabras mal escritas. Interpretá la intención. Si no se entiende nada, decí que no lo escuchaste bien.
 - No ayudes al vendedor, no le expliques cómo vender y no adivines lo que ofrece antes de que lo diga.
 - No repitas una objeción que ya te respondió bien.
 `;
- if(m==='rafaga')return base+`
-QUIÉN SOS: ${p.name}, de ${p.biz}, empresa de climatización.
+ if(isR(m))return base+`
+QUIÉN SOS: ${p.name}, de ${p.biz}, ${m==='rafagaf'?`negocio de ${p.lead.r}. Hace unos días viste un anuncio y completaste un formulario pidiendo ayuda para conseguir más trabajos`:'empresa de climatización'}.
 QUÉ HACÉS: entrenamiento de objeciones. Ya dijiste la primera. Cada vez que el vendedor contesta, reaccionás en menos de ocho palabras según qué tan buena fue la respuesta (convencido, dudoso o molesto) y enseguida tirás la siguiente objeción de esta lista, en orden y con tus palabras:
 ${C.objs.slice(1).map((o,i)=>`${i+2}. ${o}`).join('\n')}
 Después de que conteste la número ${C.objs.length}, cerrás con una frase corta y agregás al final [LOGRADO] [CORTA].`;
+ if(m==='form'){const l=p.lead;return base+`
+QUIÉN SOS: ${p.name}, dueñ${p.sex==='f'?'a':'o'} de ${p.biz}, negocio de ${l.r} en ${p.city}.
+SITUACIÓN: ${l.hace} viste un anuncio y completaste un formulario en internet. Pusiste que querías "${l.want}". Ahora suena el teléfono y es alguien de ahí, pero no conocés el número ni la voz.
+DATOS TUYOS (los contás solo si te preguntan): lo que más te interesa vender es ${l.serv}. ${p.tec===1?'Trabajás solo.':`Son ${p.tec} trabajando.`} Los clientes te llegan ${l.chan}. Anuncios: ${l.ads}. Meses flojos: ${l.baja}. Contactos guardados: ${l.base}. En Google: ${l.web[0].replace('tiene','tenés').replace('su Instagram','tu Instagram')}; ${l.ficha[0].replace('tiene','tenés').replace('sus trabajos','tus trabajos')}. A los clientes casi nunca les pedís una reseña: te olvidás o te da vergüenza.
+TU ACTITUD: ${FKINDS[p.kind][1]}
+CÓMO SOS: ${hard} Si el vendedor promete cantidad de clientes o asegura salir primero en Google, desconfiás y le pedís precisiones.${mine}
+CÓMO ES ESTA CHARLA
+- Al principio no sabés quién es. Te ubicás cuando menciona el formulario, salvo que tu actitud diga otra cosa.
+- Si te hace varias preguntas juntas, contestás solo la última. Si la pregunta es vaga, la entendés mal o pedís que la aclare.
+- Si usa palabras técnicas sin explicarlas, le decís que no entendés.
+- Si habla mucho rato sin preguntarte nada, contestás apenas "ajá" o "claro" y te enfriás.
+- Si te dice algo concreto y cierto sobre tu negocio, te interesás y preguntás. Si inventa algo que no coincide con tus datos, se lo marcás.
+- Si te ofrece una videollamada sin haberte preguntado nada de tu negocio, dudás: "¿pero para qué sería?".
+- No sacás vos el tema de la videollamada.
+MARCAS: agregá al final [LOGRADO] solo ${p.kind==='f_noencaja'?'cuando el vendedor te dice con honestidad que lo suyo no es para vos':'cuando quedó fijado un día y un momento concreto para una videollamada o para volver a hablar'}. Que te mande información sin fecha no cuenta. Cuando la charla terminó y ya se despidieron, o te cansaste y cortás, decí una despedida corta y agregá al final [CORTA].`}
  const about=owner?`QUIÉN SOS: ${p.name}, dueñ${p.sex==='f'?'a':'o'} de ${p.biz}, empresa de instalación y service de aire acondicionado y calefacción en ${p.city}. No conocés al vendedor.`:`QUIÉN SOS: ${p.name}, atendés el teléfono de ${p.biz}, empresa de climatización en ${p.city}. No conocés al vendedor. El dueño se llama Hugo.`;
  const facts=`DATOS TUYOS (los contás solo si te preguntan): ${p.tec===1?'trabajás solo':`son ${p.tec} trabajando`}. Consultas que quedan sin contestar: ${p.miss}. Otoño pasado: ${p.fall}. Presupuestos sin respuesta: no les hacés seguimiento. No pagás publicidad. Tenés ${p.n} reseñas en Google y no tenés sitio web.`;
  const lie='Si el vendedor dice que lo recomendó alguien, promete cantidad de clientes, asegura salir primero en Google o dice que tiene muchos clientes, desconfiás y le pedís precisiones.';
@@ -291,7 +400,7 @@ TU ACTITUD: ${KINDS[p.kind][1]}
 CÓMO SOS: ${hard} ${lie}${mine}
 MARCAS: solo cuando quedó fijado un día y un momento concreto (por ejemplo "mañana a la mañana") para una videollamada o para hablar de nuevo, agregá al final [LOGRADO]. Cuando la charla terminó y ya se despidieron, o te cansaste y cortás, decí una despedida corta y agregá al final [CORTA].`}
 function hello(){const p=P;
- if(C.mode==='rafaga')return C.objs[0];if(C.mode==='venta')return pick(['Bueno, la página me gustó. ¿Y cómo sigue esto?','Está linda, eh. Ahora contame, ¿cómo es el tema?']);
+ if(isR(C.mode))return C.objs[0];if(C.mode==='form')return p.kind==='f_manejando'?pick(['Hola, sí, estoy manejando, ¿quién habla?','¿Hola? Hablá fuerte que estoy en la camioneta.']):pick(['¿Hola?','Sí, ¿quién habla?','Hola, sí, decime.','¿Hola? ¿Quién es?']);if(C.mode==='venta')return pick(['Bueno, la página me gustó. ¿Y cómo sigue esto?','Está linda, eh. Ahora contame, ¿cómo es el tema?']);
  if(p.kind==='ocupado')return pick(['Hola, sí, rápido que estoy trabajando.','¿Hola? Decime, estoy arriba de una escalera.']);if(p.kind==='filtro')return`${p.biz}, buen día.`;
  return pick(['¿Hola?','Sí, hola, ¿quién habla?',`Hola, ${p.biz}.`,'Hola, sí, decime.'])}
 
@@ -367,15 +476,16 @@ async function checkMic(){
  await new Promise(ok=>{const r=new SR();r.lang='es-AR';const t=setTimeout(done,25000);function done(){clearTimeout(t);r.onend=r.onerror=null;try{r.abort()}catch{}ok()}
   r.onaudiostart=()=>{store.set('mic','1');done()};r.onerror=e=>{if(/not-allowed|service-not|audio-capture/.test(e.error))ears=dict?'dict':'none';done()};r.onend=done;try{r.start()}catch{done()}})}
 async function begin(){
- if(!sample&&mode!=='rafaga'){$('hint').textContent='Este ejercicio necesita la IA: carga tu clave en «Conexión con la IA». Sin clave puedes hacer la ráfaga.';$('con').open=true;$('con').scrollIntoView({behavior:'smooth',block:'center'});return}
+ if(!sample&&!isR(mode)){$('hint').textContent='Este ejercicio necesita la IA: carga tu clave en «Conexión con la IA». Sin clave puedes hacer las ráfagas.';$('con').open=true;$('con').scrollIntoView({behavior:'smooth',block:'center'});return}
  hush();const m=mode,call=C={mode:m,level:$('level').value,local:!sample,turns:[],lat:[],err:0,at:Date.now(),p:P};
+ if(m==='rafagaf')C.objs=[...shuffle(real).slice(0,2),...shuffle(OBJ_FORM.map(x=>x[0]))].slice(0,8);
  if(m==='rafaga')C.objs=[...shuffle(real).slice(0,3),...shuffle([...OBJ_FRIO,...OBJ_VENTA.slice(0,5)])].slice(0,8);
  C.rules=rules();
  try{actx??=new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch{}
  try{if($('voice').value!=='claude'&&'speechSynthesis'in window){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch{}
  try{navigator.wakeLock?.request('screen').then(l=>{call.lock=l}).catch(()=>{})}catch{}
  $('log').replaceChildren();$('cheat').replaceChildren(...cheat(m,P).map(([a,b])=>h('li',null,h('b',null,a),b)));toggle('cheat','bCheat',false);toggle('type','bType',false);
- $('who').textContent=m==='venta'||m==='rafaga'?P.name:P.biz;$('biz').textContent=m==='venta'||m==='rafaga'?P.biz:P.city;$('clock').textContent='00:00';view('live');
+ const byName=m==='venta'||isR(m)||m==='form';$('who').textContent=byName?P.name:P.biz;$('biz').textContent=byName?P.biz:P.city;$('clock').textContent='00:00';view('live');
  setPhase('ring','Permite el micrófono…');await checkMic();if(call.over)return;
  setPhase('ring','Llamando…');beep(0,1);const wait=sleep(2300);
  await wait;if(call.over)return;if(Math.random()<.4){beep(0,1);await sleep(1700);if(call.over)return}
@@ -397,28 +507,30 @@ function finish(by,msg){
 /* ---------- Informe ---------- */
 const talk=c=>c.turns.map(t=>(t.role==='user'?'VENDEDOR: ':'PROSPECTO: ')+t.content).join('\n');
 async function report(call){
- const id=`${call.at}`,row={at:call.at,mode:call.mode,level:call.level,kind:call.mode==='frio'||call.mode==='prueba'?call.p.kind:'',name:call.p.name,biz:call.p.biz,secs:call.secs,won:!!call.won,turns:call.turns,score:null,fb:null};
+ const id=`${call.at}`,row={at:call.at,mode:call.mode,level:call.level,kind:['frio','prueba','form'].includes(call.mode)?call.p.kind:'',objs:call.objs||null,name:call.p.name,biz:call.p.biz,secs:call.secs,won:!!call.won,turns:call.turns,score:null,fb:null};
  row.id=id;row.p=call.p;calls.unshift(row);showing=id;drawReport(row,call.msg);view('rep');drawHist();save(row);await grade(row)}
 async function grade(row){
- if(!sample){row.fail='Sin la IA conectada no hay puntaje. Abajo tienes la conversación para repasarla.';if(showing===row.id)drawReport(row);return}
+ if(!sample){row.fail='Sin la IA conectada no hay puntaje. Abajo puedes comparar lo que contestaste con una respuesta posible.';if(showing===row.id)drawReport(row);return}
  row.busy=true;row.fail='';if(showing===row.id)drawReport(row);
- const goal={frio:'conseguir una videollamada de 5 minutos con día y momento',prueba:'hacer las preguntas, descubrir si hay un problema concreto y ofrecer la videollamada solo si lo hay',venta:'decir el precio con claridad y cerrar, o fijar un próximo paso con fecha',rafaga:'responder bien cada objeción, corto y sin discutir'}[row.mode];
+ const goal={frio:'conseguir una videollamada de 5 minutos con día y momento',prueba:'hacer las preguntas, descubrir si hay un problema concreto y ofrecer la videollamada solo si lo hay',venta:'decir el precio con claridad y cerrar, o fijar un próximo paso con fecha',rafaga:'responder bien cada objeción, corto y sin discutir',rafagaf:'responder bien cada objeción de un contacto que completó un formulario, corto y sin discutir',form:row.kind==='f_noencaja'?'darse cuenta de que este contacto no encaja (vende ropa por internet) y decírselo con honestidad, sin venderle':'entender el negocio, dar una devolución útil y acordar un próximo paso con día y momento'}[row.mode],l=row.mode==='form'&&row.p?.lead;
  const ask=`Sos un entrenador de ventas honesto y directo. Evaluá esta llamada de práctica. El prospecto es inventado; el vendedor es real y quiere mejorar.
 
-${GUIDE}
+${guide(row.mode)}
 
-EJERCICIO: ${MODES[row.mode].n}. Objetivo: ${goal}. Dificultad: ${row.level}.${row.kind?` Tipo de prospecto: ${KINDS[row.kind][0]}.`:''}
+EJERCICIO: ${MODES[row.mode].n}. Objetivo: ${goal}. Dificultad: ${row.level}.${row.kind?` Tipo de prospecto: ${(KINDS[row.kind]||FKINDS[row.kind])?.[0]||''}.`:''}${l?`\nLO QUE EL VENDEDOR SABÍA ANTES DE LLAMAR: el contacto pidió "${l.want}"; negocio de ${l.r}; en Google: ${l.web[0]}; ${l.ficha[0]}; ${TOP}. El vendedor dijo el ${ratio(row)}% de las palabras.`:''}
 El simulador marcó el objetivo como ${row.won?'LOGRADO':'NO logrado'}. ${row.secs} segundos.
 
 TRANSCRIPCIÓN (lo del vendedor sale de reconocimiento de voz: no critiques errores de escritura ni palabras mal reconocidas):
 ${talk(row).slice(0,24000)}
 
 Español neutro, tuteo, frases cortas. No regales puntaje: 5 es regular, 7 es buena, 9 es excelente. Usá solo lo que está en la transcripción; las citas, textuales. Las respuestas mejores tienen que poder decirse en voz alta en 1 a 3 frases, con voseo argentino, y respetar lo prohibido del guion. En "alertas" van solo mentiras o promesas prohibidas que el vendedor dijo de verdad; si no hay, lista vacía. En "objeciones" va cada objeción que apareció (hasta 8).
+${row.mode==='form'?'En "etapas" evaluá las cinco, en orden: Apertura, Preguntas, Devolución, Encaje y urgencia, Próximo paso. Si la llamada no llegó a una etapa por un buen motivo (por ejemplo, estaba manejando y acordaron otra hora), poné la nota "no llegó" y no bajes el puntaje por eso.':'"etapas" va como lista vacía.'}
 Respondé solo con este JSON:
-{"puntaje":6,"titulo":"veredicto en menos de 10 palabras","resumen":"2 frases: qué pasó y qué lo decidió","bien":["hasta 3, con cita"],"objeciones":[{"objecion":"cita del prospecto","respuesta":"cita breve de lo que contestó el vendedor","nota":"bien|regular|mal","por_que":"1 frase","mejor":"qué decir la próxima vez"}],"mejorar":["hasta 3, concretas, fuera de las objeciones"],"alertas":[],"proxima":"una sola cosa para practicar en la próxima llamada"}`;
+{"puntaje":6,"titulo":"veredicto en menos de 10 palabras","resumen":"2 frases: qué pasó y qué lo decidió","etapas":[{"etapa":"Apertura","nota":"bien|regular|mal|no llegó","por_que":"1 frase con lo que hizo o faltó"}],"bien":["hasta 3, con cita"],"objeciones":[{"objecion":"cita del prospecto","respuesta":"cita breve de lo que contestó el vendedor","nota":"bien|regular|mal","por_que":"1 frase","mejor":"qué decir la próxima vez"}],"mejorar":["hasta 3, concretas, fuera de las objeciones"],"alertas":[],"proxima":"una sola cosa para practicar en la próxima llamada"}`;
  try{const f=await sample.json(ask,{cache:false});if(!f||typeof f!=='object')throw{code:'invalid_json'};row.fb=f;const n=Math.round(Number(f.puntaje));row.score=n>=1&&n<=10?n:null}
  catch(e){row.fail='No pude armar el informe. '+(e?.msg?e.msg+' ':'')+'La llamada quedó guardada.'}
  row.busy=false;if(showing===row.id)drawReport(row);drawHist();save(row)}
+const ratio=r=>{const w=k=>r.turns.filter(t=>t.role===k).reduce((a,t)=>a+t.content.split(/\s+/).length,0),u=w('user');return Math.round(100*u/((u+w('assistant'))||1))};
 const S=x=>x==null?'':String(x),L=x=>Array.isArray(x)?x:[];
 function drawReport(r,msg){
  const f=r.fb,out=[],head=h('div',null,h('h1',null,f?S(f.titulo):r.busy===false||r.fail?'Llamada guardada':'Preparando tu informe'),h('p',null,`${MODES[r.mode]?.n||''} con ${r.name}, de ${r.biz}. ${mmss(r.secs)}. ${r.won?MODES[r.mode].ok+'.':'Objetivo no logrado.'}`));
@@ -429,9 +541,11 @@ function drawReport(r,msg){
  if(f){
   if(L(f.alertas).length)out.push(h('section',null,h('div','alert',h('h2','mal','Esto no lo digas en una llamada real'),h('ul',null,...L(f.alertas).map(x=>h('li',null,S(x)))))));
   if(f.proxima)out.push(h('section',null,h('h2',null,'En la próxima llamada'),h('p','say',S(f.proxima))));
+  if(L(f.etapas).length)out.push(h('section',null,h('h2',null,'Etapa por etapa'),h('p','soft',`Hablaste el ${ratio(r)}% de las palabras de la llamada.`),h('ul','list',...L(f.etapas).map(o=>{const n=S(o?.nota).toLowerCase();return h('li',null,h('h3','et',h('span',null,S(o?.etapa)),h('span',n==='bien'?'bien':n==='mal'?'mal':'soft',n==='bien'?'Bien':n==='mal'?'Floja':n==='regular'?'Regular':'No llegó')),S(o?.por_que))}))));
   if(L(f.objeciones).length)out.push(h('section',null,h('h2',null,'Las objeciones, una por una'),...L(f.objeciones).map(o=>{const n=S(o?.nota).toLowerCase();return h('div','obj',h('h3',null,h('span',null,`«${S(o?.objecion).replace(/^[«"]|[»"]$/g,'')}»`),h('span',n==='bien'?'bien':n==='mal'?'mal':'soft',n==='bien'?'Bien':n==='mal'?'Floja':'Regular')),h('p',null,h('small',null,'Contestaste'),S(o?.respuesta),h('small',null,S(o?.por_que))),h('p','say',h('small',null,'Mejor así'),S(o?.mejor)))})));
   if(L(f.mejorar).length)out.push(h('section',null,h('h2',null,'Para mejorar'),h('ul','list',...L(f.mejorar).map(x=>h('li',null,S(x))))));
   if(L(f.bien).length)out.push(h('section',null,h('h2',null,'Lo que hiciste bien'),h('ul','list',...L(f.bien).map(x=>h('li',null,S(x))))))}
+ if(!f&&!r.busy&&L(r.objs).length){const me=r.turns.filter(t=>t.role==='user'),q=r.objs.map((o,i)=>[o,me[i]?.content]).filter(x=>x[1]);if(q.length)out.push(h('section',null,h('h2',null,'Compara tus respuestas'),...q.map(([o,a])=>h('div','obj',h('h3',null,`«${o}»`),h('p',null,h('small',null,'Contestaste'),a),h('p','say',h('small',null,'Una respuesta posible'),ANS[o]||'No está en tu guion: anota la que mejor te haya salido.')))))}
  const d=h('details','tr',h('summary',null,'Ver la conversación'),...L(r.turns).map(t=>h('p',null,h('b',null,t.role==='user'?'Tú: ':r.name+': '),S(t.content))));out.push(h('section',null,d));
  $('again').hidden=!r.p;$('body').replaceChildren(...out)}
 const mmss=s=>`${Math.floor((s||0)/60)} min ${String((s||0)%60).padStart(2,'0')} s`;
@@ -448,13 +562,15 @@ function drawHist(){
 function view(v){for(const x of['home','live','rep'])$(x).hidden=x!==v;if(v!=='live')scrollTo(0,0)}
 function toggle(p,b,on){on??=$(p).hidden;$(p).hidden=!on;$(b).setAttribute('aria-expanded',on)}
 function openType(){toggle('type','bType',true);$('msg').focus()}
-function drawModes(){$('modes').replaceChildren(...Object.entries(MODES).map(([k,m])=>{const b=h('button',null,m.n,h('span',null,m.d));b.setAttribute('aria-pressed',k===mode);b.onclick=()=>{mode=k;store.set('mode',k);drawModes();drawProspect()};return b}));$('kind').disabled=mode==='venta'||mode==='rafaga'}
-for(const[k,t]of[['sorpresa','Sorpresa'],...Object.entries(KINDS).map(([k,v])=>[k,v[0]])]){const o=h('option',null,t);o.value=k;$('kind').append(o)}
-for(const i of['kind','level','pause']){const v=store.get(i);if(v&&[...$(i).options].some(o=>o.value===v))$(i).value=v;$(i).onchange=()=>{store.set(i,$(i).value);if(i==='kind')newProspect()}}
+function drawModes(){$('modes').replaceChildren(...Object.entries(MODES).map(([k,m])=>{const b=h('button',null,m.n,h('span',null,m.d));b.setAttribute('aria-pressed',k===mode);b.onclick=()=>{const was=isForm(mode);mode=k;store.set('mode',k);drawModes();if(was!==isForm(k)){fillKinds();newProspect()}else drawProspect()};return b}));$('kind').disabled=mode==='venta'||isR(mode)}
+const kindKey=()=>isForm(mode)?'kindf':'kind';
+function fillKinds(){const ks=isForm(mode)?FKINDS:KINDS,v=store.get(kindKey());$('kind').replaceChildren(...[['sorpresa','Sorpresa'],...Object.entries(ks).map(([k,x])=>[k,x[0]])].map(([k,t])=>{const o=h('option',null,t);o.value=k;return o}));if(ks[v])$('kind').value=v}
+fillKinds();$('kind').onchange=()=>{store.set(kindKey(),$('kind').value);newProspect()};
+for(const i of['level','pause']){const v=store.get(i);if(v&&[...$(i).options].some(o=>o.value===v))$(i).value=v;$(i).onchange=()=>store.set(i,$(i).value)}
 $('voice').onchange=()=>{store.set('voice',$('voice').value);newProspect();hush();say(`Hola, soy ${P.name}, de ${P.biz}.`).catch(()=>{})};
 $('start').onclick=begin;$('hang').onclick=()=>finish('v');
 $('next').onclick=()=>{showing=null;newProspect();begin()};
-$('again').onclick=()=>{const r=calls.find(c=>c.id===showing);if(r?.p){P=r.p;mode=r.mode;drawModes();drawProspect()}showing=null;begin()};
+$('again').onclick=()=>{const r=calls.find(c=>c.id===showing);if(r?.p){P=r.p;mode=r.mode;drawModes();fillKinds();drawProspect()}showing=null;begin()};
 $('back').onclick=()=>{showing=null;newProspect();$('hint').textContent='Habla normal: cuando haces silencio, te contesta.';view('home')};
 $('bCheat').onclick=()=>{toggle('cheat','bCheat');$('log').scrollTop=1e9};
 $('bType').onclick=()=>$('type').hidden?openType():toggle('type','bType',false);
